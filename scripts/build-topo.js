@@ -3,7 +3,8 @@
 // Elevation comes from the AWS Terrain Tiles open dataset (Terrarium PNG tiles, from Mapzen;
 // sources include SRTM and EU-DEM). Each pixel stores elevation as (R*256 + G + B/256) - 32768 metres.
 // We decode the PNGs with zlib, average them onto a grid, trace contour lines with marching squares,
-// simplify them, and write white lines at low opacity so they only read on dark surfaces.
+// simplify them, and write faint lines: white for dark surfaces, plus (where `ink` is set) a navy
+// "-ink" copy for pale surfaces, so both themes carry contours in the same places.
 //
 // Usage: node scripts/build-topo.js   (tiles cached in scripts/.cache/terrarium)
 const fs = require("fs");
@@ -17,7 +18,7 @@ const VIEWS = [
   // a wide strip along the whole range, for the masthead
   { file: "topo-range.svg", z: 9, west: -2.0, east: 3.4, south: 42.2, north: 43.2, step: 4, interval: 250, index: 1000, opacity: 0.07 },
   // a tall crop over Aneto, Posets and the Aran valley, for the settings rail and the ticket stub
-  { file: "topo-aneto.svg", z: 10, west: 0.2, east: 0.9, south: 42.3, north: 42.95, step: 2, interval: 200, index: 1000, opacity: 0.05 },
+  { file: "topo-aneto.svg", z: 10, west: 0.2, east: 0.9, south: 42.3, north: 42.95, step: 2, interval: 200, index: 1000, opacity: 0.05, ink: 0.06 },
 ];
 
 const lon2x = (lon, z) => ((lon + 180) / 360) * 2 ** z;
@@ -178,13 +179,17 @@ async function build(v) {
     }
   }
   const sw = (v.step >= 4 ? 0.35 : 0.5);
+  const write = (file, colour, opacity) => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">` +
     `<!-- Contours every ${v.interval} m, ${v.west}..${v.east}E ${v.south}..${v.north}N. Elevation: AWS Terrain Tiles (Mapzen, SRTM, EU-DEM). -->` +
-    `<g fill="none" stroke="#fff" stroke-linejoin="round" stroke-linecap="round">` +
-    `<path stroke-opacity="${v.opacity}" stroke-width="${sw}" d="${minor}"/>` +
-    `<path stroke-opacity="${(v.opacity * 1.8).toFixed(3)}" stroke-width="${sw * 1.6}" d="${major}"/></g></svg>`;
-  fs.writeFileSync(path.join(OUT, v.file), svg);
-  console.log(`${v.file}: ${W}x${H} grid, highest ${Math.round(max)} m, ${count} lines, ${(svg.length / 1024).toFixed(0)} KB`);
+    `<g fill="none" stroke="${colour}" stroke-linejoin="round" stroke-linecap="round">` +
+    `<path stroke-opacity="${opacity}" stroke-width="${sw}" d="${minor}"/>` +
+    `<path stroke-opacity="${(opacity * 1.8).toFixed(3)}" stroke-width="${sw * 1.6}" d="${major}"/></g></svg>`;
+  fs.writeFileSync(path.join(OUT, file), svg);
+  console.log(`${file}: ${W}x${H} grid, highest ${Math.round(max)} m, ${count} lines, ${(svg.length / 1024).toFixed(0)} KB`);
+  };
+  write(v.file, "#fff", v.opacity);
+  if (v.ink) write(v.file.replace(".svg", "-ink.svg"), "#13233a", v.ink);
 }
 
 (async () => {

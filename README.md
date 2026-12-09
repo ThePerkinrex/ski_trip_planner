@@ -1,7 +1,7 @@
 # Ski trip planner
 
 A planner for a group of friends based in Spain to decide **when and where to go skiing**.
-It ranks resorts in Spain, Andorra, the French Pyrenees and (optionally) the Alps by:
+It ranks resorts in Spain, Andorra, the French Pyrenees and (optionally) the French Alps by:
 
 - **Snow amount**: live 16-day forecast and the last 60 days of snowfall at mid-mountain (Open-Meteo).
   When your dates are beyond the forecast, it uses what fell on those dates in past winters plus this
@@ -42,9 +42,10 @@ Each car has its own colour (up to six, then grey), shown on its card, on its pe
 pins and in the trip tables; a car keeps its colour when others are removed. Light and dark follow the
 device, and the switch in the header can force either (remembered in this browser).
 
-The faint contour lines on dark surfaces are the real Pyrenees (the whole range in the header, the
+The faint contour lines are the real Pyrenees (the whole range in the header, the
 Aneto–Posets massif in the settings rail and on the ticket stub), drawn from open elevation data,
-smoothed into curves.
+smoothed into curves. Dark surfaces get white lines and pale ones navy lines, so both themes carry
+contours in the same places.
 
 ## Run it
 

@@ -359,6 +359,9 @@ var SKI = window.SKI = window.SKI || {};
       setTimeout(() => ($("#shareBtn").textContent = t("share")), 2000);
     });
 
+    // flags beside the region checkboxes
+    document.querySelectorAll(".region-flag").forEach(el => { el.outerHTML = flag(el.dataset.flag).replace(/role="img" aria-label="[^"]*"/, 'aria-hidden="true"'); });
+
     // light/dark switch: "auto" follows the device; applied at once, no reload
     const themeButtons = document.querySelectorAll("#themeSwitch button");
     const showTheme = () => {

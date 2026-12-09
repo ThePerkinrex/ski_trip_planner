@@ -20,7 +20,7 @@
   --piste-green: #2e9e4f; --piste-blue: #2563c9; --piste-red: #d42a3a; --piste-black: #111111;
   /* the night-blue of a piste-map header, used in both themes; contour lines only go on surfaces this dark */
   --night: #13233a; --night-ink: #eef3f7; --night-soft: #a9b8c9;
-  --topo-rail: none;                         /* settings rail: light in this theme, so no contours */
+  --topo-rail: url("../img/topo-aneto-ink.svg"); /* settings rail is pale here: navy lines */
   --topo-stub: url("../img/topo-aneto.svg"); /* ticket stub is night-blue in this theme */
   --display: "Barlow Condensed", "Arial Narrow", sans-serif;
   --body: "Barlow", system-ui, sans-serif;
@@ -45,7 +45,7 @@
     --piste-black: #000000;
     --night: #0a1422; --night-soft: #9fb0c3;
     --topo-rail: url("../img/topo-aneto.svg"); /* rail is dark here */
-    --topo-stub: none;                         /* stub is pale here */
+    --topo-stub: url("../img/topo-aneto-ink.svg"); /* stub is pale here: navy lines */
   }
 }
 :root[data-theme="dark"] {
@@ -65,7 +65,7 @@
   --piste-black: #000000;
   --night: #0a1422; --night-soft: #9fb0c3;
   --topo-rail: url("../img/topo-aneto.svg"); /* rail is dark here */
-  --topo-stub: none;                         /* stub is pale here */
+  --topo-stub: url("../img/topo-aneto-ink.svg"); /* stub is pale here: navy lines */
   color-scheme: dark;
 }
 :root[data-theme="light"] { color-scheme: light; }
@@ -465,3 +465,5 @@ button, input { font: inherit; color: inherit; }
 .car-dot { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--car, var(--car-x)); flex: none; vertical-align: -0.05em; margin-right: 0.35rem; box-shadow: 0 0 0 1px var(--paper), 0 0 0 2px var(--rule); }
 .friend { border-left: 4px solid var(--car, transparent); padding-left: 0.45rem; }
 .car-head h3 { display: flex; align-items: center; }
+.regions label { display: flex; align-items: center; gap: 0.4rem; }
+.regions .flag { width: 16px; height: 11px; }
