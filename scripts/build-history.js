@@ -12,7 +12,7 @@
 //   we take its precipitation and split rain from snow with the daily mean temperature downscaled to
 //   the resort's mid-mountain altitude.
 // - Snow depth: a degree-day snowpack model. Snow water piles up on cold days and melts at
-//   MELT_MM_PER_DEGREE for each °C of daily mean temperature above 0. Depth = water ÷ density.
+//   a seasonal degree-day rate for each °C of daily mean temperature above 0. Depth = water ÷ density.
 //   This is what makes warm spells and rain count against a winter, which plain snowfall totals miss.
 //   It knows nothing about snowmaking or wind, so it describes natural snow only.
 //
@@ -24,7 +24,11 @@ global.window = global;
 require(path.join(__dirname, "..", "js", "data.js"));
 
 const WINTER_DAYS = 181; // 1 Nov + 180 days
-const MELT_MM_PER_DEGREE = 4; // typical degree-day factor for seasonal snow, mm water / °C / day
+// Degree-day melt factor, mm of water per °C per day. Melt depends heavily on sunshine, so it is
+// low in midwinter (low sun, short days) and rises towards spring, as in published snow models.
+const MELT_WINTER = 1.5; // November to end of December
+const MELT_SPRING = 4.5; // reached by the end of April
+const meltFactor = dayOfWinter => MELT_WINTER + (MELT_SPRING - MELT_WINTER) * Math.min(1, Math.max(0, (dayOfWinter - 60) / 120));
 const SNOW_DENSITY = 0.3; // settled snowpack: 1 mm of water ≈ 0.33 cm of snow
 const PAUSE_MS = 65000;
 const RATE_LIMIT_WAIT_MS = 5 * 60000;
@@ -76,7 +80,7 @@ function snowpack(p, t) {
     const temp = t[k] ?? 9, mm = p[k] ?? 0;
     const share = temp <= 0.5 ? 1 : temp >= 2.5 ? 0 : (2.5 - temp) / 2; // mixed rain/snow band
     const snowWater = mm * share;
-    water = Math.max(0, water + snowWater - MELT_MM_PER_DEGREE * Math.max(0, temp));
+    water = Math.max(0, water + snowWater - meltFactor(k) * Math.max(0, temp));
     snow.push(Math.round(snowWater)); // ~1 cm of fresh snow per mm of water
     depth.push(Math.round((water / 10 / SNOW_DENSITY)));
   }
