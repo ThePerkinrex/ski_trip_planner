@@ -89,8 +89,9 @@ button, input { font: inherit; color: inherit; }
 
 /* friends */
 .friends { list-style: none; margin: 0 0 0.75rem; padding: 0; display: grid; gap: 0.6rem; }
-.friend { display: grid; grid-template-columns: 6.5rem 1fr auto; gap: 0.4rem; align-items: start; position: relative; }
+.friend { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.4rem; align-items: start; position: relative; }
 .friend .place-wrap { position: relative; }
+.friend .btn-remove { justify-self: start; align-self: center; padding: 0.2rem 0.5rem; font-size: 0.78rem; }
 .friend .place-state { font-size: 0.78rem; color: var(--ink-soft); margin-top: 0.15rem; }
 .friend .place-state.ok::before { content: ""; display: inline-block; width: 7px; height: 7px; background: var(--ink); margin-right: 0.35rem; vertical-align: 1px; }
 .friend .place-state.warn { color: var(--red); }
@@ -102,7 +103,7 @@ button, input { font: inherit; color: inherit; }
 .suggest button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 0.35rem 0.6rem; cursor: pointer; font-size: 0.875rem; }
 .suggest button:hover, .suggest button:focus-visible { background: var(--blue-soft); }
 
-.friend-car { grid-column: 2 / 3; display: flex; align-items: center; gap: 0.4rem; font-size: 0.84rem; color: var(--ink-soft); }
+.friend-car { display: flex; align-items: center; gap: 0.4rem; font-size: 0.84rem; color: var(--ink-soft); }
 .friend-car select, .field select {
   border: 1px solid var(--rule); border-radius: 3px; padding: 0.3rem 0.4rem; background: var(--ground); color: var(--ink); min-width: 0; flex: 1;
 }
