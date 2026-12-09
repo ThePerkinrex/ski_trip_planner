@@ -77,8 +77,20 @@ SKI.advise = function (state, rows, status) {
     notes.push({ id: top.r.id, text: `${pickupCar.label} picks people up in this order: ${pickupCar.pickupOrder.join(", then ")}, then drives to ${top.r.name}. That's ${fmtH(pickupCar.hours)} at the wheel.` });
   }
 
-  const busy = top.crowdReasons;
-  if (busy.length) notes.push({ text: `Your dates overlap ${busy.join(" and ")}. Expect queues and higher lodging prices. Shifting by a few days could help a lot.` });
+  const busy = top.crowdReasons.filter(x => x !== "Saturday" && x !== "Sunday");
+  if (busy.length) {
+    // the quietest start within a week either side, for the same resort and trip length
+    const load = start => Array.from({ length: state.days }, (_, i) => SKI.crowdDay(top.r, SKI.addDays(start, i)).level).reduce((a, b) => a + b, 0);
+    const now = load(state.start);
+    let best = null;
+    for (let k = -7; k <= 7; k++) {
+      const s = SKI.addDays(state.start, k);
+      if (k === 0 || s < SKI.todayIso()) continue;
+      const l = load(s);
+      if (l < now - 0.5 && (!best || l < best.l || (l === best.l && Math.abs(k) < Math.abs(best.k)))) best = { s, l, k };
+    }
+    notes.push({ text: `Your dates at ${top.r.name} overlap ${busy.slice(0, 3).join("; ")}${busy.length > 3 ? " and more" : ""}. Expect queues and higher lodging prices.${best ? ` Starting on ${longDate(best.s)} would be quieter there.` : ""} The busy-days calendar under "When" shows the weeks around your trip.` });
+  }
 
   const firstDay = new Date(state.start + "T12:00:00Z").getUTCDay();
   if (state.days <= 3 && (firstDay === 5 || firstDay === 6) && !busy.length) {

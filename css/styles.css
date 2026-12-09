@@ -10,6 +10,10 @@
   --red: #c8202f;
   --seq-1: #d6e4f2; --seq-2: #a7c4e2; --seq-3: #6f9fce; --seq-4: #3b74b3; --seq-5: #1b4a86;
   --muted-mark: #b8c3cf;
+  /* crowd levels: one amber hue, light to dark, kept apart from the blue match-score scale */
+  --busy-0: #f7f9fb; --busy-1: #fbe3c4; --busy-2: #f0a85a; --busy-3: #b85a12; --busy-ink-3: #ffffff;
+  /* piste signage colours */
+  --piste-green: #2e9e4f; --piste-blue: #2563c9; --piste-red: #d42a3a; --piste-black: #111111;
   --display: "Barlow Condensed", "Arial Narrow", sans-serif;
   --body: "Barlow", system-ui, sans-serif;
   color-scheme: light dark;
@@ -26,6 +30,8 @@
     --red: #ff5a64;
     --seq-1: #2a4562; --seq-2: #35628f; --seq-3: #4f86c0; --seq-4: #7fb0e6; --seq-5: #b9d6f5;
     --muted-mark: #4a5a6c;
+    --busy-0: #1b2a3c; --busy-1: #4a3a24; --busy-2: #a0652a; --busy-3: #f0a85a; --busy-ink-3: #1b1205;
+    --piste-black: #000000;
   }
 }
 
@@ -117,6 +123,52 @@ button, input { font: inherit; color: inherit; }
 .seg input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
 .seg label:has(input:checked) { background: var(--ink); color: var(--paper); }
 .seg label:has(input:focus-visible) { outline: 2px solid var(--red); outline-offset: -3px; }
+
+.btn-remove {
+  border: 1px solid var(--rule); background: transparent; color: var(--ink-soft); border-radius: 3px;
+  padding: 0.3rem 0.55rem; font-size: 0.82rem; cursor: pointer;
+}
+.btn-remove:hover:not(:disabled) { border-color: var(--red); color: var(--red); }
+.btn-remove:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* busy-days calendar */
+.busy-cal h3 { font-size: 1.05rem; margin: 0.8rem 0 0.35rem; }
+.cal-head, .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.cal-head span { font-size: 0.72rem; color: var(--ink-soft); text-align: center; }
+.cal .day {
+  border: 0; border-radius: 3px; padding: 0.3rem 0; font: 500 0.78rem var(--body); cursor: pointer;
+  color: var(--ink); background: var(--busy-0); outline-offset: -2px;
+}
+.cal .day.past { opacity: 0.45; }
+.lvl-0 { background: var(--busy-0); } .lvl-1 { background: var(--busy-1); }
+.lvl-2 { background: var(--busy-2); } .lvl-3 { background: var(--busy-3); }
+.cal .day.lvl-1 { background: var(--busy-1); } .cal .day.lvl-2 { background: var(--busy-2); }
+.cal .day.lvl-3 { background: var(--busy-3); color: var(--busy-ink-3); }
+.cal .day.in-trip { box-shadow: inset 0 0 0 2px var(--red); font-weight: 700; }
+.cal .day:hover { box-shadow: inset 0 0 0 2px var(--ink); }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 0.2rem 0.8rem; font-size: 0.78rem; color: var(--ink-soft); margin-top: 0.35rem; }
+.cal-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 0.3rem; vertical-align: -1px; border: 1px solid var(--rule); }
+.cal-legend .in-trip-key { border: 2px solid var(--red); background: transparent; }
+.busy-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 0.35rem; border: 1px solid var(--rule); }
+
+/* slopes by difficulty */
+.slopes { margin: 0 0 0.4rem; }
+.slope-bar { display: flex; gap: 2px; height: 10px; border-radius: 0 4px 4px 0; overflow: hidden; max-width: 420px; }
+.seg-easy { background: var(--piste-blue); } .seg-mid { background: var(--piste-red); } .seg-hard { background: var(--piste-black); outline: 1px solid var(--rule); }
+.slope-legend { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; font-size: 0.84rem; margin-top: 0.35rem; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 2px; vertical-align: -1px; }
+.sw-green { background: var(--piste-green); } .sw-easy { background: var(--piste-blue); margin-right: 0.35rem; }
+.sw-mid { background: var(--piste-red); margin-right: 0.35rem; } .sw-hard { background: var(--piste-black); margin-right: 0.35rem; outline: 1px solid var(--rule); }
+
+/* where to stay */
+.offers { display: grid; gap: 0.5rem; margin-bottom: 0.6rem; }
+.offer { display: flex; gap: 0.75rem; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--rule); padding-bottom: 0.45rem; font-size: 0.9rem; }
+.offer label { display: flex; gap: 0.5rem; align-items: flex-start; cursor: pointer; }
+.offer input[type="radio"] { accent-color: var(--red); margin-top: 0.25rem; }
+.offer-actions { display: flex; gap: 0.5rem; align-items: center; white-space: nowrap; }
+.add-offer summary { cursor: pointer; font-weight: 500; color: var(--blue); }
+.offer-form { margin-top: 0.6rem; max-width: 460px; }
+.offer-form .field input, .offer-form .field select { background: var(--paper); }
 
 /* weights */
 .weights { display: grid; gap: 0.55rem; }

@@ -8,7 +8,7 @@ var SKI = window.SKI = window.SKI || {};
 
   const WEIGHTS = [
     ["snow", "Snow amount"], ["certainty", "Snow certainty"], ["drive", "Short drives"],
-    ["cost", "Low cost"], ["terrain", "Size, quality"], ["crowds", "No crowds"],
+    ["cost", "Low cost"], ["terrain", "Size, quality"], ["crowds", "Quiet days"],
   ];
   const REGION_NAMES = { ES: "Spain", AD: "Andorra", FR: "France", alps: "Alps" };
   const NEW_CAR = { mode: "fuel", perKm: 0.12, fuelPrice: 1.55, consumption: 6.5 };
@@ -29,6 +29,7 @@ var SKI = window.SKI = window.SKI || {};
       weights: { snow: 2, certainty: 3, drive: 3, cost: 2, terrain: 2, crowds: 1 },
       maxDrive: 7,
       regions: { ES: true, AD: true, FR: true, alps: false },
+      offers: [], useOffer: {},
     };
   }
 
@@ -47,6 +48,8 @@ var SKI = window.SKI = window.SKI || {};
       });
     }
     out.cars = out.cars.map(c => ({ ...NEW_CAR, ...c }));
+    out.offers = Array.isArray(s.offers) ? s.offers : [];
+    out.useOffer = s.useOffer && typeof s.useOffer === "object" ? s.useOffer : {};
     out.friends.forEach(f => { if (!out.cars.some(c => c.id === f.car)) f.car = out.cars[0].id; });
     delete out.perCar; delete out.costPerKm;
     return out;
@@ -132,7 +135,7 @@ var SKI = window.SKI = window.SKI || {};
           <input aria-label="Home town for ${esc(f.name || "friend")}" list="quickCities" value="${esc(f.place?.name ?? "")}" placeholder="Home town">
           <div class="place-state ${f.place ? "ok" : "warn"}">${f.place ? "Located" : "Type a town and press Enter"}</div>
         </div>
-        <button class="btn-icon" type="button" aria-label="Remove ${esc(f.name || "friend")}" ${state.friends.length === 1 ? "disabled" : ""}>×</button>
+        <button class="btn-remove" type="button" aria-label="Remove ${esc(f.name || "this friend")}" ${state.friends.length === 1 ? 'disabled title="Add someone else first"' : ""}>Remove</button>
         <label class="friend-car">Car <select aria-label="Car for ${esc(f.name || "friend")}">${carOptions(f.car)}</select></label>`;
       const [nameIn, placeIn] = li.querySelectorAll("input");
       const stateEl = li.querySelector(".place-state");
@@ -176,7 +179,7 @@ var SKI = window.SKI = window.SKI || {};
       };
       placeIn.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); resolve(); } });
       placeIn.addEventListener("change", resolve);
-      li.querySelector(".btn-icon").addEventListener("click", () => {
+      li.querySelector(".btn-remove").addEventListener("click", () => {
         state.friends.splice(i, 1); tidyCars(); save(); renderFriends(); renderCars(); fitMap(); loadRoutes();
       });
       ul.append(li);
@@ -497,7 +500,6 @@ var SKI = window.SKI = window.SKI || {};
     const warn = [];
     if (!x.open) warn.push("This resort is usually closed in that month.");
     if (x.tooFar) warn.push(`One car would drive more than your ${state.maxDrive}h limit.`);
-    if (x.crowdReasons.length) warn.push(`Busy dates: ${x.crowdReasons.join(", ")}.`);
 
     const forecastIntro = meta.beyondForecast
       ? `<p class="beyond">Your trip starts ${SKI.daysBetween(meta.forecastEnd, state.start)} days after the forecast ends, so this chart can't show your dates yet. It shows the latest forecast and recent snow, which is building the base you'll ski on. Live forecasts reach your first day on ${SKI.longDate(meta.forecastFrom)}.</p>`
@@ -509,9 +511,10 @@ var SKI = window.SKI = window.SKI || {};
         <h2>${esc(r.name)}</h2>
         <p class="where">${esc(r.area)}</p>
         <ul class="specs">
-          <li><b>${r.km}</b>km of pistes</li><li><b>${r.lifts}</b>lifts</li>
-          <li><b>${r.base}–${r.top}</b>m</li><li><b>${r.rating.toFixed(1)}</b>of 5, rating</li>
+          <li><b>${r.km}</b>km of slopes</li><li><b>${r.lifts}</b>lifts</li>
+          <li><b>${(r.elevation || [r.base, r.top]).join("–")}</b>m</li><li><b>${r.rating.toFixed(1)}</b>of 5, rating</li>
         </ul>
+        ${slopesBlock(r)}
         <p class="source">${r.external
           ? `Rating blends Skiresort.info (${r.external.parts
               ? `rated by area and weighted by km of pistes: ${r.external.parts.map(p => `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a> ${p.stars} (${p.km} km, ${p.kind === "test" ? "on-site test" : "facts only"})`).join(", ")}, so ${r.external.stars.toFixed(2)}`
@@ -530,19 +533,173 @@ var SKI = window.SKI = window.SKI || {};
         ${forecastIntro}
         ${forecastChart(x)}
 
+        <h3>How busy will it be?</h3>
+        ${busyBlock(x)}
+
         <h3>Getting there</h3>
         ${x.cars.length ? `<table class="tbl"><thead><tr><th>Car</th><th>Route</th><th class="num">At the wheel</th><th class="num">One way</th><th class="num">Car cost, return</th></tr></thead><tbody>${carRows}</tbody></table>
         <table class="tbl tbl-gap"><thead><tr><th>Who</th><th>Car</th><th class="num">Time in car</th><th class="num">Their share</th></tr></thead><tbody>${personRows}</tbody></table>
         <p class="source">Every leg is routed by OSRM on OpenStreetMap roads, from the driver's home through each pickup in the fastest order. Times assume no traffic and clear roads.${r.routeLat ? " Routes end at the train station in Queralbs." : ""}</p>` : `<p class="source">Add home towns to see real drive times.</p>`}
 
+        <h3>Where to stay</h3>
+        ${offersBlock(x)}
+
         <h3>Cost per person</h3>
-        <table class="tbl"><tbody>
-          <tr><td>Lift pass, ${state.days} day${state.days > 1 ? "s" : ""} at ${x.cost.liftEstimated ? `about ${eur(x.cost.dayPass)}, a stand-in: this resort hasn't published a price` : `${(r.pass % 1 ? r.pass.toFixed(2).replace(".", ",") : r.pass) + " €"}${{ online: " online", window: " at the ticket office", from: " (from, varies by date)", high: " (high season)", train: " incl. rack railway" }[r.price.kind] || ""}`}</td><td class="num">${eur(x.cost.lift)}</td></tr>
-          <tr><td>Lodging, ${nights} night${nights === 1 ? "" : "s"} at about ${eur(r.lodging)} in a shared apartment</td><td class="num">${eur(x.cost.lodging)}</td></tr>
-          <tr><td>Car, group average</td><td class="num">${x.routesReady ? eur(x.cost.travel) : "–"}</td></tr>
-        </tbody><tfoot><tr><td>Total, about</td><td class="num">${eur(x.cost.total)}</td></tr></tfoot></table>
+        ${costTable(x)}
         <p class="source ${r.price.verified ? "" : "price-flag"}">${r.price.verified ? `Official ${esc(r.price.season)} price.` : r.pass == null ? "No published price found." : `Not confirmed by the resort: ${esc(r.price.season)} figure from another source.`} ${esc(r.price.note || "")} <a href="${esc(r.price.src)}" target="_blank" rel="noopener">Price source</a>. Tolls aren't included.</p>
       </div>`;
+    bindOffers(x);
+  }
+
+  // ---------- slopes by difficulty ----------
+  function slopesBlock(r) {
+    const sl = r.slopes;
+    if (!sl) return "";
+    const total = sl.easy + sl.intermediate + sl.difficult;
+    const seg = (k, cls) => sl[k] > 0 ? `<span class="seg-${cls}" style="flex:${sl[k]}" data-tip="${esc(`${sl[k]} km ${k}`)}"></span>` : "";
+    const byArea = r.factParts && r.factParts.length > 1
+      ? `<details><summary>By area</summary><table class="tbl"><thead><tr><th>Area</th><th class="num">Easy</th><th class="num">Intermediate</th><th class="num">Difficult</th></tr></thead><tbody>${r.factParts.map(p => `<tr><td><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a></td><td class="num">${p.easy} km</td><td class="num">${p.intermediate} km</td><td class="num">${p.difficult} km</td></tr>`).join("")}</tbody></table></details>` : "";
+    return `<div class="slopes" role="img" aria-label="${sl.easy} km easy, ${sl.intermediate} km intermediate, ${sl.difficult} km difficult">
+        <div class="slope-bar">${seg("easy", "easy")}${seg("intermediate", "mid")}${seg("difficult", "hard")}</div>
+        <div class="slope-legend">
+          <span><i class="sw sw-green"></i><i class="sw sw-easy"></i>Easy ${sl.easy} km (${Math.round(100 * sl.easy / total)}%)</span>
+          <span><i class="sw sw-mid"></i>Intermediate ${sl.intermediate} km (${Math.round(100 * sl.intermediate / total)}%)</span>
+          <span><i class="sw sw-hard"></i>Difficult ${sl.difficult} km (${Math.round(100 * sl.difficult / total)}%)</span>
+          ${sl.routes ? `<span>Plus ${sl.routes} km of ski routes (ungroomed, marked)</span>` : ""}
+        </div>
+      </div>
+      ${byArea}
+      <p class="source">Slopes, lifts and altitudes from <a href="${esc(r.factParts?.[0]?.url || "https://www.skiresort.com")}" target="_blank" rel="noopener">Skiresort.info</a>. Spain, Andorra and France mark slopes green, blue, red and black. Skiresort.info groups them into easy, intermediate and difficult to compare resorts worldwide, normally green and blue as easy, red as intermediate and black as difficult. It doesn't publish its exact mapping. In Austria, Switzerland and Italy there are no green runs, so their blue covers both.</p>`;
+  }
+
+  // ---------- crowds ----------
+  const busyWord = l => l >= 0.8 ? "Very busy" : l >= 0.55 ? "Busy" : l >= 0.3 ? "Some crowds" : "Quiet";
+  function catchmentText(r) {
+    return (SKI.CATCHMENT[r.id] || []).map(([c, w]) => `${SKI.REGION_NAMES[c] || c}${w >= 1 ? " (main)" : ""}`).join(", ");
+  }
+  function busyBlock(x) {
+    const rowsHtml = x.crowdDays.map(d => `<tr><td>${dayLabel(d.date)}</td><td><span class="busy-dot lvl-${busyLevel(d.level)}"></span>${busyWord(d.level)}</td><td>${esc(d.reasons.map(r => r.label).join("; ") || "Normal weekday")}</td></tr>`).join("");
+    return `<table class="tbl"><thead><tr><th>Day</th><th>Expect</th><th>Why</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+      <p class="source">Holiday dates are official: public holidays from OpenHolidays and the BOE, school holidays from OpenHolidays (France, Andorra) and each Spanish region's school calendar (Asturias and Cantabria haven't published theirs). How much each holiday fills ${esc(x.r.name)} is our estimate. We count holidays in: ${esc(catchmentText(x.r))}. The calendar under "When" shows the weeks around your trip.</p>`;
+  }
+  const busyLevel = l => l >= 0.8 ? 3 : l >= 0.55 ? 2 : l >= 0.3 ? 1 : 0;
+
+  function renderBusyCalendar() {
+    const box = $("#busyCal");
+    const x = rows.find(r => r.r.id === selectedId) || rows[0];
+    if (!x) { box.innerHTML = ""; return; }
+    const r = x.r;
+    let first = SKI.addDays(state.start, -7);
+    while (new Date(first + "T12:00:00Z").getUTCDay() !== 1) first = SKI.addDays(first, -1);
+    const trip = new Set(SKI.tripDates(state));
+    const today = SKI.todayIso();
+    let cells = "";
+    for (let i = 0; i < 42; i++) {
+      const d = SKI.addDays(first, i);
+      const c = SKI.crowdDay(r, d);
+      const dt = new Date(d + "T12:00:00Z");
+      const tip = `${dayLabel(d)}: ${busyWord(c.level)}${c.reasons.length ? ". " + c.reasons.map(x => x.label).join("; ") : ""}`;
+      cells += `<button type="button" class="day lvl-${busyLevel(c.level)} ${trip.has(d) ? "in-trip" : ""} ${d < today ? "past" : ""}" data-date="${d}" data-tip="${esc(tip)}" aria-label="${esc(tip)}">${dt.getUTCDate() === 1 || i === 0 ? dt.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" }) + " " : ""}${dt.getUTCDate()}</button>`;
+    }
+    box.innerHTML = `<h3>Busy days at ${esc(r.name)}</h3>
+      <div class="cal-head" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+      <div class="cal">${cells}</div>
+      <div class="cal-legend"><span><i class="lvl-0"></i>Quiet</span><span><i class="lvl-1"></i>Some crowds</span><span><i class="lvl-2"></i>Busy</span><span><i class="lvl-3"></i>Very busy</span><span><i class="in-trip-key"></i>Your trip</span></div>
+      <p class="hint">Pick a day to start your trip there. Holiday dates are official; how busy they make this resort is our estimate. Select another resort to see its calendar.</p>`;
+    box.querySelectorAll(".day").forEach(b => b.addEventListener("click", () => {
+      state.start = b.dataset.date; save(); renderDates(); render();
+    }));
+  }
+
+  // ---------- where to stay ----------
+  const offerText = o => {
+    const where = o.town ? ` in ${o.town}` : "";
+    const price = `€${o.price} ${o.basis === "whole" ? `for the whole place (sleeps ${o.sleeps})` : "per person"}`;
+    return o.kind === "pack"
+      ? `Pack${where}: ${o.nights} night${o.nights === 1 ? "" : "s"} + ${o.skiDays} day${o.skiDays === 1 ? "" : "s"} of lift pass, ${price}`
+      : `Place to stay${where}: ${o.nights} night${o.nights === 1 ? "" : "s"}, ${price}`;
+  };
+  function offersBlock(x) {
+    const priced = x.cost.offers;
+    const groupSize = state.friends.length;
+    const nights = Math.max(0, state.days - 1);
+    const list = priced.length ? `<div class="offers" role="radiogroup" aria-label="Which stay to use for costs">
+        ${priced.map(p => `<div class="offer">
+          <label><input type="radio" name="use-${x.r.id}" value="${p.o.id}" ${x.cost.offer?.id === p.o.id ? "checked" : ""}>
+            <span><b>${esc(offerText(p.o))}</b>${p.o.note ? `<br><span class="hint">${esc(p.o.note)}</span>` : ""}<br>
+            <span class="hint">For your ${state.days}-day trip: about ${eur(p.total)} per person for lift and lodging${p.c.extraDays ? `, including ${p.c.extraDays} extra lift day${p.c.extraDays > 1 ? "s" : ""}` : ""}${p.c.extraNights ? `, and ${p.c.extraNights} extra night${p.c.extraNights > 1 ? "s" : ""} at our estimate` : ""}.</span></span></label>
+          <span class="offer-actions">${p.o.url ? `<a href="${esc(p.o.url)}" target="_blank" rel="noopener">Open</a>` : ""}<button type="button" class="btn-remove" data-del="${p.o.id}">Delete</button></span>
+        </div>`).join("")}
+        <div class="offer"><label><input type="radio" name="use-${x.r.id}" value="none" ${!x.cost.offer ? "checked" : ""}> <span>Use our estimate instead (€${x.r.lodging} per person per night in a shared apartment)</span></label></div>
+      </div>` : `<p class="hint">No places added yet. Costs use our estimate of €${x.r.lodging} per person per night in a shared apartment.</p>`;
+    return `${list}
+      <details class="add-offer"${priced.length ? "" : " open"}><summary>Add a place or pack you found</summary>
+        <form class="offer-form">
+          <div class="field-row">
+            <label class="field">What is it<select name="kind"><option value="stay">Accommodation only</option><option value="pack">Accommodation + lift pass</option></select></label>
+            <label class="field">Town<input name="town" placeholder="e.g. Vielha"></label>
+          </div>
+          <div class="field-row">
+            <label class="field">Price, €<input name="price" type="number" min="0" step="1" required></label>
+            <label class="field">The price is for<select name="basis"><option value="whole">The whole place</option><option value="person">One person</option></select></label>
+          </div>
+          <div class="field-row">
+            <label class="field" data-show="whole">Sleeps<input name="sleeps" type="number" min="1" max="30" value="${groupSize}"></label>
+            <label class="field">Nights<input name="nights" type="number" min="0" max="30" value="${nights}"></label>
+          </div>
+          <label class="field" data-show="pack" hidden>Lift-pass days included<input name="skiDays" type="number" min="0" max="30" value="${state.days}"></label>
+          <label class="field">Link (optional)<input name="url" type="url" placeholder="https://"></label>
+          <label class="field">Note (optional)<input name="note" placeholder="e.g. free cancellation until 10 Jan"></label>
+          <button class="btn" type="submit">Add to ${esc(x.r.name)}</button>
+        </form>
+      </details>`;
+  }
+  function bindOffers(x) {
+    const t = $("#ticket");
+    t.querySelectorAll(`input[name="use-${x.r.id}"]`).forEach(rb => rb.addEventListener("change", () => {
+      state.useOffer[x.r.id] = rb.value; save(); render();
+    }));
+    t.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => {
+      state.offers = state.offers.filter(o => o.id !== b.dataset.del);
+      if (state.useOffer[x.r.id] === b.dataset.del) delete state.useOffer[x.r.id];
+      save(); render();
+    }));
+    const form = t.querySelector(".offer-form");
+    if (!form) return;
+    const sync = () => {
+      form.querySelector('[data-show="whole"]').hidden = form.basis.value !== "whole";
+      form.querySelector('[data-show="pack"]').hidden = form.kind.value !== "pack";
+    };
+    form.kind.addEventListener("change", sync); form.basis.addEventListener("change", sync); sync();
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+      const num = n => Number(form[n].value);
+      const o = {
+        id: uid(), resortId: x.r.id, kind: form.kind.value, town: form.town.value.trim(),
+        price: num("price"), basis: form.basis.value, sleeps: Math.max(1, num("sleeps") || state.friends.length),
+        nights: num("nights"), skiDays: form.kind.value === "pack" ? num("skiDays") : 0,
+        url: /^https?:\/\//.test(form.url.value.trim()) ? form.url.value.trim() : "", note: form.note.value.trim(),
+      };
+      if (!(o.price > 0)) { form.price.focus(); return; }
+      state.offers.push(o); state.useOffer[x.r.id] = o.id; save(); render();
+    });
+  }
+  function costTable(x) {
+    const r = x.r, c = x.cost, nights = Math.max(0, state.days - 1);
+    const passLabel = c.liftEstimated ? `about ${eur(c.dayPass)} a day, a stand-in: this resort hasn't published a price`
+      : `${(r.pass % 1 ? r.pass.toFixed(2).replace(".", ",") : r.pass) + " €"} a day${{ online: " online", window: " at the ticket office", from: " (from, varies by date)", high: " (high season)", train: " incl. rack railway" }[r.price.kind] || ""}`;
+    const lines = [];
+    if (c.offer?.kind === "pack") {
+      lines.push([`Pack: ${offerText(c.offer)}`, c.pack]);
+      if (c.extraDays) lines.push([`${c.extraDays} more lift day${c.extraDays > 1 ? "s" : ""} at ${passLabel}`, c.lift]);
+      if (c.extraNights) lines.push([`${c.extraNights} more night${c.extraNights > 1 ? "s" : ""} at our estimate of ${eur(r.lodging)}`, c.lodging]);
+    } else {
+      lines.push([`Lift pass, ${state.days} day${state.days > 1 ? "s" : ""} at ${passLabel}`, c.lift]);
+      lines.push([c.offer ? `Lodging: ${offerText(c.offer)}, so ${eur(c.perNight)} per person per night` : `Lodging, ${nights} night${nights === 1 ? "" : "s"} at our estimate of ${eur(r.lodging)} in a shared apartment`, c.lodging]);
+    }
+    lines.push(["Car, group average", x.routesReady ? c.travel : null]);
+    return `<table class="tbl"><tbody>${lines.map(([l, v]) => `<tr><td>${esc(l)}</td><td class="num">${v == null ? "–" : eur(v)}</td></tr>`).join("")}</tbody>
+      <tfoot><tr><td>Total, about</td><td class="num">${eur(c.total)}</td></tr></tfoot></table>`;
   }
 
   // tooltip for chart cells
@@ -563,7 +720,7 @@ var SKI = window.SKI = window.SKI || {};
   // ---------- selection & render ----------
   function select(id, pan = true) {
     selectedId = id;
-    renderRanking(); renderTicket(); renderMap();
+    renderRanking(); renderTicket(); renderMap(); renderBusyCalendar();
     const r = SKI.RESORTS.find(z => z.id === id);
     if (pan && r) map.panTo([r.lat, r.lon]);
     if (window.innerWidth < 1100) $("#ticket").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -584,7 +741,7 @@ var SKI = window.SKI = window.SKI || {};
 
   function render() {
     rows = SKI.evaluate(state, data);
-    renderStatus(); renderTripLine(); renderAdvisor(); renderRanking(); renderTicket(); renderMap();
+    renderStatus(); renderTripLine(); renderAdvisor(); renderRanking(); renderTicket(); renderMap(); renderBusyCalendar();
   }
 
   // ---------- boot ----------

@@ -12,13 +12,17 @@ It ranks resorts in Spain, Andorra, the French Pyrenees and (optionally) the Alp
 - **Cars**: assign friends to cars and pick drivers. Each car is costed per km or from fuel price (€/L) and
   consumption (L/100 km). Routes go from the driver's home through each pickup, in the fastest order, to the resort.
   Every leg is a real OSRM route.
-- **Cost per person**: lift pass × days, lodging × nights and each person's share of their car.
+- **Cost per person**: lift pass × days, lodging × nights and each person's share of their car. If you add an
+  apartment or a lodging + lift pass pack you found (priced per person or for the whole place), costs use the
+  cheapest one, or the one you pick, instead of our estimate.
 - **Snow certainty**: how many of the last 10 winters had good natural snow on your exact dates (Open-Meteo
   archive), plus credit for snowmaking. This matters in Spain, where winters vary a lot.
-- **Size and quality**: km of pistes plus a rating. The rating is Skiresort.info's score (one worldwide 5-star
+- **Size and quality**: km of slopes (split into easy, intermediate and difficult, from Skiresort.info) plus a rating. The rating is Skiresort.info's score (one worldwide 5-star
   scale with the same criteria for every resort), blended with our own: 80/20 when Skiresort.info tested the
   resort on site, 60/40 when its score is computed from facts only.
-- **Crowds**: weekends, Spanish puentes, Christmas, Carnaval, Semana Santa and French school holidays.
+- **Quiet days**: weekends, puentes, and the official public and school holidays of the regions that fill each
+  resort. The holiday dates are sourced. Which regions count for each resort, and how busy they make it, is our
+  estimate. A busy-days calendar under "When" lets you pick a quieter start.
 
 Weight each factor with the sliders. The **Our read** panel gives written recommendations: the top pick
 and why, near-ties, powder alerts, rain warnings, the fairest drive and the budget pick. Each resort's
@@ -37,7 +41,7 @@ Opening `index.html` directly also works in most browsers.
 
 ## Share with friends
 
-**Copy share link** puts the whole plan (friends, dates, weights) in the URL. When a friend opens it,
+**Copy share link** puts the whole plan (friends, cars, dates, weights, places you found) in the URL. When a friend opens it,
 their planner loads your setup.
 
 ## Data sources and caveats
@@ -48,13 +52,20 @@ their planner loads your setup.
 | Town search | Nominatim (OpenStreetMap) | none |
 | Snow and weather | Open-Meteo forecast API at mid-mountain elevation | 3 hours |
 | Past 10 winters | Open-Meteo archive (ERA5), prebuilt into `js/history-data.js` by `node scripts/build-history.js` | rebuild once a year |
-| Resort facts, prices, notes | `js/data.js`, hand-curated | n/a |
+| Slopes by difficulty, lifts, altitude | Skiresort.info (`SKI.FACTS` in `js/data.js`) | n/a |
+| Public and school holidays | OpenHolidays API (Spain, Andorra and France public holidays; French and Andorran school holidays), the BOE for Spain's 2027 public holidays, and each Spanish region's school calendar. Prebuilt into `js/holidays-data.js` by `node scripts/build-holidays.js 2026` | rebuild each season |
+| Resort notes, prices | `js/data.js`, hand-curated | n/a |
 
 - OSRM durations assume free-flowing traffic and open roads. Snow on passes such as Bonaigua, Envalira
   or Portalet can add a lot of time.
 - Lift prices were researched in December 2026 and each has a source link (`SKI.PRICES` in `js/data.js`).
   Prices the resort hasn't confirmed for 2026/27 are flagged, and resorts with no published price use a
   same-country median for comparison only, labelled as such. Lodging is a rough per-person figure.
+- Spanish school holidays aren't in any API. The 2026/27 dates in `scripts/build-holidays.js` come from regional
+  calendars and press summaries; each has its source. Asturias and Cantabria are missing, and País Vasco schools
+  set their own dates around a minimum range. Update them each season.
+- Skiresort.info sorts slopes into easy, intermediate and difficult. In Spain, Andorra and France that normally
+  means green and blue, red, and black. Skiresort.info doesn't publish its exact mapping.
 - The model's snow depth doesn't know about snowmaking, so treat it as a natural-snow indicator.
 - The OSRM and Nominatim public servers are for light use. That's fine for a group of friends; don't
   point heavy traffic at them.
@@ -64,9 +75,11 @@ their planner loads your setup.
 ```
 index.html        page structure
 css/styles.css    styles (light and dark)
-js/data.js        resorts, lift prices with sources, snowmaking, crowd calendar, advice text
+js/data.js        resorts, slopes, ratings, lift prices with sources, snowmaking, holiday catchments, advice text
 js/history-data.js  generated: daily snowfall for the last 10 winters
+js/holidays-data.js generated: public and school holidays for the season
 scripts/build-history.js  rebuilds history-data.js (slow on purpose, to respect API limits)
+scripts/build-holidays.js rebuilds holidays-data.js
 js/services.js    OSRM routing, Nominatim search, Open-Meteo forecast and caching
 js/scoring.js     component scores and the 0–100 match
 js/advisor.js     written recommendations

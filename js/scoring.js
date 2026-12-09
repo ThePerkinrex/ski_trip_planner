@@ -74,6 +74,73 @@ SKI.pastWinters = function (history, resortId, start, days) {
   };
 };
 
+// ---- crowds ----
+// How busy a day is likely to be, 0..1. Holiday dates are official (js/holidays-data.js); the levels
+// and which regions fill which resort (SKI.CATCHMENT) are our estimate.
+const LEVEL = { public: 0.9, bridge: 0.7, school: 0.6, saturday: 0.5, sunday: 0.35 };
+function holidaysOn(date) {
+  return (SKI.HOLIDAYS?.list || []).filter(h => date >= h.from && date <= h.to);
+}
+function regionWeight(r, h) {
+  const catchment = SKI.CATCHMENT[r.id] || [];
+  let best = 0;
+  for (const [code, w] of catchment) {
+    const country = code.slice(0, 2);
+    const hits = h.regions ? h.regions.includes(code) : country === h.country;
+    if (hits) best = Math.max(best, w);
+  }
+  return best;
+}
+const isPublicFor = (r, date) => holidaysOn(date).some(h => h.type === "public" && regionWeight(r, h) >= 0.5);
+SKI.crowdDay = function (r, date) {
+  const dow = new Date(date + "T12:00:00Z").getUTCDay();
+  const reasons = [];
+  let level = 0;
+  const add = (lvl, label, source) => { reasons.push({ label, level: lvl, source }); level = Math.max(level, lvl); };
+  if (dow === 6) add(LEVEL.saturday, "Saturday");
+  if (dow === 0) add(LEVEL.sunday, "Sunday");
+  for (const h of holidaysOn(date)) {
+    const w = regionWeight(r, h);
+    if (!w) continue;
+    const relevant = (SKI.CATCHMENT[r.id] || []).map(([c]) => c).filter(c => (h.regions ? h.regions.includes(c) : c.slice(0, 2) === h.country));
+    const where = h.regions ? relevant.map(c => SKI.REGION_NAMES[c] || c).join(", ") : SKI.REGION_NAMES[h.country] || h.country;
+    add(LEVEL[h.type] * w, `${h.name} (${where})`, h.source);
+  }
+  // a working day squeezed between a public holiday and the weekend: a "puente"
+  if (dow === 1 && isPublicFor(r, addDays(date, 1))) add(LEVEL.bridge, "Puente: Monday before a holiday");
+  if (dow === 5 && isPublicFor(r, addDays(date, -1))) add(LEVEL.bridge, "Puente: Friday after a holiday");
+  // several reasons at once (a holiday weekend) is busier than either alone
+  if (reasons.length > 1) level = Math.min(1, level + 0.1);
+  return { date, level, reasons };
+};
+
+// ---- where to stay ----
+/** Per-person cost of an offer the group found, for this trip. */
+SKI.offerCost = function (o, r, dayPass, nights, days, groupSize) {
+  const perPerson = o.basis === "whole" ? o.price / (o.sleeps || groupSize) : o.price;
+  if (o.kind === "pack") {
+    const extraDays = Math.max(0, days - (o.skiDays || 0));
+    const extraNights = Math.max(0, nights - (o.nights || 0));
+    return { pack: perPerson, lift: extraDays * dayPass, lodging: extraNights * r.lodging, extraDays, extraNights, lodgingEstimated: extraNights > 0 };
+  }
+  const perNight = perPerson / Math.max(1, o.nights || 1);
+  return { pack: 0, lift: days * dayPass, lodging: perNight * nights, perNight, extraDays: 0, extraNights: 0, lodgingEstimated: false };
+};
+/** Lift + lodging (or pack) per person, using the chosen offer if the group added one. */
+SKI.stayCost = function (state, r, dayPass, nights, groupSize) {
+  const offers = (state.offers || []).filter(o => o.resortId === r.id);
+  const choice = state.useOffer?.[r.id];
+  const priced = offers.map(o => ({ o, c: SKI.offerCost(o, r, dayPass, nights, state.days, groupSize) }));
+  priced.forEach(p => { p.total = p.c.pack + p.c.lift + p.c.lodging; });
+  let used = null;
+  if (choice !== "none" && priced.length) {
+    used = priced.find(p => p.o.id === choice) || priced.reduce((a, b) => (b.total < a.total ? b : a));
+  }
+  const base = { liftEstimated: r.pass == null, dayPass, offers: priced, offer: used?.o || null };
+  if (used) return { ...base, ...used.c, lodgingEstimated: used.c.lodgingEstimated };
+  return { ...base, pack: 0, lift: dayPass * state.days, lodging: r.lodging * nights, lodgingEstimated: true };
+};
+
 /** Car route for one resort: driver's home, then pickups in the fastest order, then the resort. */
 function carRoute(car, members, drive, legs, resortId) {
   const located = members.filter(f => f.place);
@@ -147,8 +214,9 @@ SKI.evaluate = function (state, data) {
     const travel = routesReady ? drives.reduce((s, d) => s + d.fuel, 0) / drives.length : 0;
     // Unpublished prices: compare using the median of the same country's known prices, and say so.
     const dayPass = r.pass ?? fallbackPass(r);
-    const cost = { lift: dayPass * state.days, lodging: r.lodging * nights, travel, liftEstimated: r.pass == null, dayPass };
-    cost.total = cost.lift + cost.lodging + cost.travel;
+    const cost = SKI.stayCost(state, r, dayPass, nights, located.length || state.friends.length);
+    cost.travel = travel;
+    cost.total = cost.lift + cost.lodging + cost.pack + cost.travel;
 
     // ---- snow certainty: how often these dates had good snow in past winters ----
     const past = SKI.pastWinters(history, r.id, state.start, state.days);
@@ -185,24 +253,15 @@ SKI.evaluate = function (state, data) {
     // rating: Skiresort.info blended with ours. Real ratings span about 2–5 stars, so stretch that range.
     const terrainScore = 0.55 * clamp01((r.rating - 2) / 3) + 0.45 * clamp01(Math.sqrt(r.km / 250));
 
-    // ---- crowds ----
-    const reasons = new Set();
-    let pressure = 0;
-    for (const date of dates) {
-      const dow = new Date(date + "T12:00:00Z").getUTCDay();
-      let p = dow === 6 ? 0.55 : dow === 0 ? 0.4 : 0;
-      for (const b of SKI.BUSY_PERIODS) {
-        if (date < b.from || date > b.to) continue;
-        const applies = b.regions === "all" ? r.region !== "alps" : b.countries ? b.countries.includes(r.country) : b.ids?.includes(r.id);
-        if (applies) { p = Math.max(p, b.level); reasons.add(b.label); }
-      }
-      pressure += p;
-    }
+    // ---- crowds: real holiday dates, our estimate of how much they fill this resort ----
+    const crowdDays = dates.map(d => SKI.crowdDay(r, d));
+    const pressure = crowdDays.reduce((sum, d) => sum + d.level, 0);
+    const reasons = [...new Set(crowdDays.flatMap(d => d.reasons.map(x => x.label)))];
 
     return {
       r, cars, drives, avgH, maxH, routesReady, cost, open, fresh, tripSnow, depth, rainDays, coverage, last60,
       past, natural, certainty,
-      crowdReasons: [...reasons],
+      crowdReasons: reasons, crowdDays,
       parts: {
         snow: amount * closedFactor, certainty: certainty * closedFactor, drive: driveScore,
         cost: 0, terrain: terrainScore, crowds: 1 - pressure / dates.length,

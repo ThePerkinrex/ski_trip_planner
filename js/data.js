@@ -1,4 +1,4 @@
-// Static reference data: resorts, regional snow curves, crowd calendar and the season guide.
+// Static reference data: resorts, slopes, ratings, prices, who fills each resort on holidays, and the season guide.
 // Prices are approximate adult 1-day window prices (high season, 2025/26) and lodging is a rough
 // per-person-per-night figure for a shared apartment. Always check the resort site before booking.
 var SKI = window.SKI = window.SKI || {};
@@ -223,7 +223,10 @@ SKI.RATINGS = {
   "sierranevada": { stars: 4.1, kind: "test", url: "https://www.skiresort.com/en/ski-resort/sierra-nevada-pradollano/test-report/" },
   "valdezcaray": { stars: 3.1, kind: "evaluation", url: "https://www.skiresort.com/en/ski-resort/valdezcaray/test-report/" },
   "altocampoo": { stars: 2.9, kind: "evaluation", url: "https://www.skiresort.com/en/ski-resort/alto-campoo/test-report/" },
-  "sanisidro": { stars: 2.9, kind: "evaluation", url: "https://www.skiresort.com/en/ski-resort/san-isidro-zona-cebolledo/test-report/", note: "Cebolledo, the main zone. Salencias is rated 2.4." },
+  "sanisidro": { parts: [
+    { name: "Cebolledo", stars: 2.9, kind: "evaluation", km: 20.8, url: "https://www.skiresort.com/en/ski-resort/san-isidro-zona-cebolledo/" },
+    { name: "Salencias", stars: 2.4, kind: "evaluation", km: 6.5, url: "https://www.skiresort.com/en/ski-resort/san-isidro-zona-salencias/" },
+  ] },
   "manzaneda": { stars: 2.8, kind: "evaluation", url: "https://www.skiresort.com/en/ski-resort/manzaneda/test-report/" },
   "pinilla": { stars: 3.0, kind: "evaluation", url: "https://www.skiresort.com/en/ski-resort/la-pinilla/test-report/" },
   "valdesqui": { stars: 2.8, kind: "evaluation", url: "https://www.skiresort.com/en/ski-resort/valdesqui/test-report/" },
@@ -253,6 +256,163 @@ SKI.RESORTS.forEach(r => {
   r.rating = w * stars + (1 - w) * r.quality;
 });
 
+// Slopes, lifts and altitude from Skiresort.info (December 2026). Skiresort.info sorts slopes into
+// three levels (easy / intermediate / difficult) so resorts compare worldwide; combined areas list
+// each part. These replace the hand-entered km and lift counts above.
+SKI.FACTS = {
+  "baqueira": [
+    { name: "Baqueira Beret", km: 166, easy: 77, intermediate: 68, difficult: 21, lifts: 36, elevation: [1500, 2610], url: "https://www.skiresort.com/en/ski-resort/baqueira-beret/", routes: 5 },
+  ],
+  "formigal": [
+    { name: "Formigal", km: 143, easy: 48, intermediate: 75, difficult: 20, lifts: 21, elevation: [1501, 2265], url: "https://www.skiresort.com/en/ski-resort/formigal/" },
+    { name: "Panticosa", km: 35, easy: 11, intermediate: 21, difficult: 3, lifts: 15, elevation: [1146, 2204], url: "https://www.skiresort.com/en/ski-resort/panticosa/" },
+  ],
+  "cerler": [
+    { name: "Cerler", km: 80, easy: 36, intermediate: 29, difficult: 15, lifts: 21, elevation: [1500, 2630], url: "https://www.skiresort.com/en/ski-resort/cerler/" },
+  ],
+  "astun-candanchu": [
+    { name: "Astún", km: 50, easy: 16.5, intermediate: 22, difficult: 11.5, lifts: 16, elevation: [1655, 2272], url: "https://www.skiresort.com/en/ski-resort/astun/" },
+    { name: "Candanchú", km: 51, easy: 20, intermediate: 22, difficult: 9, lifts: 23, elevation: [1514, 2236], url: "https://www.skiresort.com/en/ski-resort/candanchu/" },
+  ],
+  "boi": [
+    { name: "Boí Taüll", km: 45, easy: 9.5, intermediate: 21.7, difficult: 13.8, lifts: 11, elevation: [2035, 2751], url: "https://www.skiresort.com/en/ski-resort/boi-tauell/" },
+  ],
+  "portaine": [
+    { name: "Port Ainé", km: 26.7, easy: 10.7, intermediate: 11.7, difficult: 4.3, lifts: 6, elevation: [1678, 2421], url: "https://www.skiresort.com/en/ski-resort/port-aine/" },
+  ],
+  "espot": [
+    { name: "Espot", km: 25, easy: 13, intermediate: 8, difficult: 4, lifts: 5, elevation: [1510, 2291], url: "https://www.skiresort.com/en/ski-resort/espot-esqui/" },
+  ],
+  "molina": [
+    { name: "La Molina + Masella", km: 145, easy: 80, intermediate: 47, difficult: 18, lifts: 33, elevation: [1616, 2537], url: "https://www.skiresort.com/en/ski-resort/la-molina-masella-alp2500/" },
+  ],
+  "portdelcomte": [
+    { name: "Port del Comte", km: 40, easy: 20, intermediate: 15, difficult: 5, lifts: 17, elevation: [1745, 2310], url: "https://www.skiresort.com/en/ski-resort/port-del-comte/" },
+  ],
+  "nuria": [
+    { name: "Vall de Núria", km: 7.6, easy: 4.1, intermediate: 2.5, difficult: 1, lifts: 5, elevation: [1964, 2260], url: "https://www.skiresort.com/en/ski-resort/vall-de-nuria/" },
+  ],
+  "vallter": [
+    { name: "Vallter 2000", km: 16.4, easy: 11.1, intermediate: 2.6, difficult: 2.7, lifts: 8, elevation: [1959, 2535], url: "https://www.skiresort.com/en/ski-resort/vallter-2000/", routes: 5.8 },
+  ],
+  "grandvalira": [
+    { name: "Grandvalira", km: 215, easy: 100, intermediate: 82, difficult: 33, lifts: 75, elevation: [1710, 2640], url: "https://www.skiresort.com/en/ski-resort/grandvalira-pas-de-la-casa-grau-roig-soldeu-el-tarter-canillo-encamp/" },
+  ],
+  "palarinsal": [
+    { name: "Pal Arinsal", km: 63, easy: 31, intermediate: 24, difficult: 8, lifts: 31, elevation: [1550, 2537], url: "https://www.skiresort.com/en/ski-resort/pal-arinsal-la-massana/" },
+  ],
+  "arcalis": [
+    { name: "Ordino Arcalís", km: 30, easy: 13, intermediate: 14, difficult: 3, lifts: 15, elevation: [1940, 2625], url: "https://www.skiresort.com/en/ski-resort/ordino-arcalis/" },
+  ],
+  "grandtourmalet": [
+    { name: "Grand Tourmalet", km: 100, easy: 58, intermediate: 35, difficult: 7, lifts: 30, elevation: [1250, 2500], url: "https://www.skiresort.com/en/ski-resort/grand-tourmalet-pic-du-midi-la-mongie-bareges/" },
+  ],
+  "saintlary": [
+    { name: "Saint-Lary", km: 105, easy: 60, intermediate: 35, difficult: 10, lifts: 24, elevation: [1597, 2515], url: "https://www.skiresort.com/en/ski-resort/saint-lary-soulan/" },
+  ],
+  "peyragudes": [
+    { name: "Peyragudes", km: 42, easy: 21, intermediate: 18, difficult: 3, lifts: 19, elevation: [1600, 2400], url: "https://www.skiresort.com/en/ski-resort/peyragudes/" },
+  ],
+  "cauterets": [
+    { name: "Cauterets (Le Lys)", km: 36, easy: 21, intermediate: 12, difficult: 3, lifts: 11, elevation: [1730, 2415], url: "https://www.skiresort.com/en/ski-resort/le-lys-cauterets/" },
+  ],
+  "gourette": [
+    { name: "Gourette", km: 28, easy: 15, intermediate: 10, difficult: 3, lifts: 11, elevation: [1350, 2450], url: "https://www.skiresort.com/en/ski-resort/gourette-eaux-bonnes/" },
+  ],
+  "fontromeu": [
+    { name: "Font-Romeu", km: 58, easy: 30, intermediate: 19, difficult: 9, lifts: 24, elevation: [1717, 2213], url: "https://www.skiresort.com/en/ski-resort/font-romeu-bolquere-pyrenees-2000/" },
+  ],
+  "lesangles": [
+    { name: "Les Angles", km: 50, easy: 22, intermediate: 23, difficult: 5, lifts: 23, elevation: [1600, 2376], url: "https://www.skiresort.com/en/ski-resort/les-angles/" },
+  ],
+  "sierranevada": [
+    { name: "Sierra Nevada", km: 112.5, easy: 51.5, intermediate: 53, difficult: 8, lifts: 23, elevation: [2100, 3300], url: "https://www.skiresort.com/en/ski-resort/sierra-nevada-pradollano/" },
+  ],
+  "valdezcaray": [
+    { name: "Valdezcaray", km: 22, easy: 10, intermediate: 10, difficult: 2, lifts: 10, elevation: [1548, 2135], url: "https://www.skiresort.com/en/ski-resort/valdezcaray/", routes: 2 },
+  ],
+  "altocampoo": [
+    { name: "Alto Campoo", km: 27.7, easy: 13.6, intermediate: 10.9, difficult: 3.2, lifts: 11, elevation: [1650, 2125], url: "https://www.skiresort.com/en/ski-resort/alto-campoo/" },
+  ],
+  "sanisidro": [
+    { name: "Cebolledo", km: 20.8, easy: 6.8, intermediate: 9.5, difficult: 4.5, lifts: 7, elevation: [1640, 2030], url: "https://www.skiresort.com/en/ski-resort/san-isidro-zona-cebolledo/", routes: 3.5 },
+    { name: "Salencias", km: 6.5, easy: 2.9, intermediate: 3.6, difficult: 0, lifts: 4, elevation: [1502, 1670], url: "https://www.skiresort.com/en/ski-resort/san-isidro-zona-salencias/" },
+  ],
+  "manzaneda": [
+    { name: "Manzaneda", km: 10, easy: 8, intermediate: 2, difficult: 0, lifts: 6, elevation: [1505, 1760], url: "https://www.skiresort.com/en/ski-resort/manzaneda/" },
+  ],
+  "pinilla": [
+    { name: "La Pinilla", km: 21, easy: 14, intermediate: 6, difficult: 1, lifts: 11, elevation: [1484, 2036], url: "https://www.skiresort.com/en/ski-resort/la-pinilla/" },
+  ],
+  "valdesqui": [
+    { name: "Valdesquí", km: 22.3, easy: 18.8, intermediate: 3.5, difficult: 0, lifts: 13, elevation: [1860, 2278], url: "https://www.skiresort.com/en/ski-resort/valdesqui/" },
+  ],
+  "covatilla": [
+    { name: "La Covatilla", km: 17.7, easy: 8, intermediate: 9.7, difficult: 0, lifts: 4, elevation: [1977, 2368], url: "https://www.skiresort.com/en/ski-resort/la-covatilla-sierra-de-bejar/" },
+  ],
+  "javalambre": [
+    { name: "Javalambre", km: 15, easy: 14, intermediate: 1, difficult: 0, lifts: 9, elevation: [1650, 2000], url: "https://www.skiresort.com/en/ski-resort/javalambre/" },
+  ],
+  "3vallees": [
+    { name: "Les 3 Vallées", km: 600, easy: 336, intermediate: 204, difficult: 60, lifts: 159, elevation: [1100, 3230], url: "https://www.skiresort.com/en/ski-resort/les-3-vallees-val-thorens-les-menuires-meribel-courchevel/", routes: 50 },
+  ],
+  "tignes": [
+    { name: "Tignes–Val d'Isère", km: 300, easy: 30, intermediate: 190, difficult: 80, lifts: 80, elevation: [1550, 3456], url: "https://www.skiresort.com/en/ski-resort/tignes-val-disere/" },
+  ],
+  "chamonix": [
+    { name: "Brévent-Flégère", km: 56, easy: 11, intermediate: 25, difficult: 20, lifts: 17, elevation: [1030, 2525], url: "https://www.skiresort.com/en/ski-resort/brevent-flegere-chamonix/" },
+    { name: "Grands Montets", km: 29, easy: 6, intermediate: 9, difficult: 14, lifts: 8, elevation: [1252, 2765], url: "https://www.skiresort.com/en/ski-resort/grands-montets-argentiere-chamonix/" },
+    { name: "Les Houches", km: 55, easy: 25, intermediate: 25, difficult: 5, lifts: 15, elevation: [1000, 1900], url: "https://www.skiresort.com/en/ski-resort/les-houches-saint-gervais-prarion-bellevue-chamonix/" },
+  ],
+};
+SKI.RESORTS.forEach(r => {
+  const parts = SKI.FACTS[r.id];
+  if (!parts) return;
+  const sum = k => Math.round(parts.reduce((s, p) => s + (p[k] || 0), 0) * 10) / 10;
+  r.km = sum("km"); r.lifts = sum("lifts");
+  r.slopes = { easy: sum("easy"), intermediate: sum("intermediate"), difficult: sum("difficult"), routes: sum("routes") };
+  r.elevation = [Math.min(...parts.map(p => p.elevation[0])), Math.max(...parts.map(p => p.elevation[1]))];
+  r.factParts = parts;
+});
+
+SKI.REGION_NAMES = {
+  ES: "Spain", AD: "Andorra", FR: "France",
+  "ES-AN": "Andalucía", "ES-AR": "Aragón", "ES-AS": "Asturias", "ES-IB": "Baleares", "ES-CN": "Canarias", "ES-CB": "Cantabria",
+  "ES-CM": "Castilla-La Mancha", "ES-CL": "Castilla y León", "ES-CT": "Catalonia", "ES-EX": "Extremadura", "ES-GA": "Galicia",
+  "ES-MD": "Madrid", "ES-MC": "Murcia", "ES-NC": "Navarra", "ES-PV": "Basque Country", "ES-RI": "La Rioja", "ES-VC": "Valencia",
+  "ES-CE": "Ceuta", "ES-ML": "Melilla", "FR-ZA": "France zone A", "FR-ZB": "France zone B", "FR-ZC": "France zone C",
+};
+
+// Who fills each resort on holidays: the regions whose public and school holidays count, with how
+// strongly (1 = main market). Region codes: ES-xx Spanish communities, FR-Zx French school zones
+// (Toulouse and Montpellier are zone C, Bordeaux zone A), AD Andorra. This is our judgement.
+const CAT = {
+  catalan: [["ES-CT", 1]],
+  aran: [["ES-CT", 1], ["ES-MD", 0.6], ["ES-AR", 0.4]],
+  aragon: [["ES-AR", 1], ["ES-MD", 0.6], ["ES-VC", 0.6], ["ES-PV", 0.5], ["ES-NC", 0.5], ["ES-CT", 0.3]],
+  andorra: [["AD", 1], ["ES-CT", 1], ["FR-ZC", 0.6], ["ES-VC", 0.4], ["ES-MD", 0.4]],
+  frWest: [["FR-ZC", 1], ["FR-ZA", 0.8], ["ES-PV", 0.4], ["ES-NC", 0.4], ["ES-AR", 0.3]],
+  frEast: [["FR-ZC", 1], ["ES-CT", 0.7], ["FR-ZA", 0.4]],
+  nevada: [["ES-AN", 1], ["ES-MD", 0.6], ["ES-MC", 0.5]],
+  madrid: [["ES-MD", 1], ["ES-CL", 0.5]],
+  alps: [["FR-ZA", 1], ["FR-ZB", 1], ["FR-ZC", 1]],
+};
+SKI.CATCHMENT = {
+  baqueira: CAT.aran, formigal: CAT.aragon, cerler: [...CAT.aragon.filter(([r]) => r !== "ES-CT"), ["ES-CT", 0.5]], "astun-candanchu": CAT.aragon,
+  boi: CAT.catalan, portaine: CAT.catalan, espot: CAT.catalan, molina: CAT.catalan, portdelcomte: CAT.catalan, nuria: CAT.catalan, vallter: CAT.catalan,
+  grandvalira: CAT.andorra, palarinsal: CAT.andorra, arcalis: CAT.andorra,
+  grandtourmalet: CAT.frWest, saintlary: CAT.frWest, peyragudes: CAT.frWest, cauterets: CAT.frWest, gourette: CAT.frWest,
+  fontromeu: CAT.frEast, lesangles: CAT.frEast,
+  sierranevada: CAT.nevada, valdesqui: CAT.madrid, pinilla: CAT.madrid,
+  covatilla: [["ES-CL", 1], ["ES-MD", 0.6], ["ES-EX", 0.6]],
+  valdezcaray: [["ES-RI", 1], ["ES-PV", 0.8], ["ES-CL", 0.5], ["ES-NC", 0.4]],
+  altocampoo: [["ES-CB", 1], ["ES-PV", 0.6], ["ES-CL", 0.6]],
+  sanisidro: [["ES-AS", 1], ["ES-CL", 0.8]],
+  manzaneda: [["ES-GA", 1]],
+  javalambre: [["ES-VC", 1], ["ES-AR", 0.8]],
+  "3vallees": CAT.alps, tignes: CAT.alps, chamonix: CAT.alps,
+};
+
 // Snowmaking coverage, as a rough level (share of the pistes the resort can cover with snow cannons).
 // high: most of the main runs can be made from scratch in a dry winter; medium: key runs and links;
 // low: little, so the resort depends on natural snow. Our judgement, not official figures.
@@ -277,17 +437,6 @@ SKI.MONTH_CURVE = {
   "alps":          { 11: 0.5,  12: 0.85, 1: 1.0,  2: 1.0, 3: 0.95, 4: 0.75, 5: 0.35 },
 };
 
-// Crowd calendar for season 2026/27 (Spain + French school holidays that fill the Pyrenees/Andorra).
-// French zone dates are approximate. Weekend days are handled separately.
-SKI.BUSY_PERIODS = [
-  { from: "2026-12-04", to: "2026-12-08", label: "Puente de la Constitución", level: 1.0, regions: "all" },
-  { from: "2026-12-19", to: "2027-01-06", label: "Christmas holidays", level: 0.9, regions: "all" },
-  { from: "2027-02-06", to: "2027-03-07", label: "French February holidays", level: 0.6, countries: ["FR", "AD"] },
-  { from: "2027-02-06", to: "2027-02-14", label: "Carnaval week", level: 0.5, regions: "all" },
-  { from: "2027-02-26", to: "2027-03-01", label: "Día de Andalucía long weekend", level: 0.9, ids: ["sierranevada"] },
-  { from: "2027-03-19", to: "2027-03-21", label: "San José long weekend (Valencia, Fallas)", level: 0.6, ids: ["javalambre", "formigal", "cerler"] },
-  { from: "2027-03-20", to: "2027-03-29", label: "Semana Santa", level: 1.0, regions: "all" },
-];
 
 // Quick-pick home cities. Any town can be searched; these just save typing.
 SKI.QUICK_CITIES = [
@@ -319,6 +468,10 @@ SKI.GUIDE = [
     body: "Drive times come from a live OpenStreetMap routing service and assume clear roads. Snow on mountain passes (Bonaigua, Envalira, Portalet, Somport) can add hours or close them. Carry chains or snow socks (legally required in some conditions) and check DGT or Bison Futé before leaving. Leave early on Fridays to avoid the queue at the Andorran border and on Valle de Tena roads." },
   { title: "Is the snow going to be there?",
     body: "Spanish snow is unreliable: the same week can be excellent one winter and bare the next. Snow certainty counts how many of the last 10 winters had good natural snow on your exact dates, then adds credit for snowmaking. When it's low, pick a resort with strong snowmaking or high slopes, and book refundable lodging." },
+  { title: "Avoiding the crowds",
+    body: "Resorts fill up when the regions that drive to them are on holiday. The holiday dates are official: Spanish public holidays (BOE), French school zones, Andorra, and each Spanish region's school calendar. Which regions fill which resort, and how much, is our estimate: Catalan resorts follow Catalonia, Andorra adds French zone C, and Aragón gets Madrid, Valencia and the Basque Country. Puentes (a Monday or Friday next to a holiday) are often the worst days of the season. French February holidays fill Andorra and the French Pyrenees, while Spanish resorts stay fairly calm, except Madrid's Semana Blanca." },
+  { title: "Places and packs you find",
+    body: "Open a resort's card and add an apartment or a lodging + lift pass pack under 'Where to stay', priced per person or for the whole place. Costs and the ranking then use the cheapest one, or the one you pick. A pack that covers fewer days than your trip gets extra lift days at the normal price added. Extra nights are added at our estimate." },
   { title: "Splitting costs fairly",
     body: "Each car's fuel cost (there and back, pickups included) is split evenly between the people in it, so different cars can cost different amounts per person. Many groups pool fuel and tolls so everyone pays the same. Lodging assumes a shared apartment; hotels in Baqueira or Val Thorens can easily double it." },
   { title: "Weekend versus a full trip",
