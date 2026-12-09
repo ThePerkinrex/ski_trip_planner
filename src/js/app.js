@@ -19,6 +19,8 @@ var SKI = window.SKI = window.SKI || {};
     book: '<path d="M5 19V5.5A1.5 1.5 0 0 1 6.5 4H19v13H6.5A1.5 1.5 0 0 0 5 18.5 1.5 1.5 0 0 0 6.5 20H19"/>',
     snow: '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 6l2.5-1.5M9.5 19.5 12 18l2.5 1.5"/>',
     ticket: '<path d="M3 8V6h18v2a2.5 2.5 0 0 0 0 5v5H3v-5a2.5 2.5 0 0 0 0-5Z"/><path d="M14 6v12" stroke-dasharray="2 2"/>',
+    layers: '<path d="M12 3 3 8l9 5 9-5Z"/><path d="m3 12.5 9 5 9-5M3 17l9 5 9-5"/>',
+    powder: '<path d="M7 15a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 8.5a3.5 3.5 0 0 1 .5 6.5"/><path d="M9 19h.01M12 21h.01M15 19h.01M12 17h.01"/>',
     people: '<circle cx="7" cy="8" r="2.5"/><circle cx="17" cy="8" r="2.5"/><circle cx="12" cy="7" r="2.5"/><path d="M3 19v-1a4 4 0 0 1 4-4M21 19v-1a4 4 0 0 0-4-4M7 19v-1.5a5 5 0 0 1 10 0V19"/>',
   };
   const icon = (name, label) => `<svg class="ico" viewBox="0 0 24 24" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}>${ICONS[name]}</svg>`;
@@ -451,18 +453,30 @@ var SKI = window.SKI = window.SKI || {};
   // ---------- results ----------
   const certaintyWord = x => t(x.certainty >= 0.8 ? "sure" : x.certainty >= 0.6 ? "usual" : "gamble");
   const snowBadge = x => `<span class="badge b-${snowLevel(x)}">${icon("snow")}${esc(certaintyWord(x))}${x.past ? ` <span class="badge-n">${esc(t("wintersOf", { g: x.past.good, n: x.past.n }))}</span>` : ""}</span>`;
+  // highlight pills: only shown when they apply, each with an icon, a word and a tooltip saying where it comes from
+  function highlightPills(x, powderTrip) {
+    const pills = [];
+    if (x.depth != null && x.depth >= SKI.GOOD_DEPTH)
+      pills.push(`<span class="badge b-deep" data-tip="${esc(t("deepTip", { cm: x.depth }))}">${icon("layers")}${esc(t(x.depth >= SKI.DEEP_DEPTH ? "deepBase" : "goodBase", { cm: x.depth }))}</span>`);
+    if (powderTrip)
+      pills.push(`<span class="badge b-powder" data-tip="${esc(t("powderTripTip", { cm: Math.round(x.fresh) }))}">${icon("powder")}${esc(t("powderTrip", { cm: Math.round(x.fresh) }))}</span>`);
+    else if (rows.meta?.beyondForecast && x.next7 != null && x.next7 >= SKI.POWDER_CM)
+      pills.push(`<span class="badge b-powder" data-tip="${esc(t("powderSoonTip", { cm: Math.round(x.next7) }))}">${icon("powder")}${esc(t("powderSoon", { cm: Math.round(x.next7) }))}</span>`);
+    return pills.join("");
+  }
   function rankRow(x, i) {
     const facts = [];
     if (x.maxH != null) facts.push(esc(t("longestDrive", { h: fmtH(x.maxH) })));
     else if (state.friends.some(f => f.place)) facts.push(esc(t(status.routes === "error" ? "noRoute" : "routing")));
     facts.push(esc(x.cost.liftEstimated ? t("aboutPP", { e: eur(x.cost.total) }) : t("perPerson", { e: eur(x.cost.total) })));
-    if (x.fresh != null && x.fresh >= 1 && !rows.meta?.beyondForecast) facts.push(esc(t("newSnow", { cm: Math.round(x.fresh) })));
+    const powderTrip = x.fresh != null && !rows.meta?.beyondForecast && x.fresh >= SKI.POWDER_CM;
+    if (x.fresh != null && x.fresh >= 1 && !rows.meta?.beyondForecast && !powderTrip) facts.push(esc(t("newSnow", { cm: Math.round(x.fresh) })));
     if (!x.open) facts.push(`<span class="closed-tag">${esc(t("closed"))}</span>`);
     return `<li class="rank-row" tabindex="0" data-id="${x.r.id}" aria-current="${x.r.id === selectedId}">
       <span class="pos">${i + 1}</span>
       <div><div class="name">${logo(x.r)}<span>${esc(x.r.name)}</span>${flag(x.r.country)}</div>
         <div class="facts">${facts.map(f => `<span>${f}</span>`).join("")}</div>
-        <div class="badges">${snowBadge(x)}</div>
+        <div class="badges">${snowBadge(x)}${highlightPills(x, powderTrip)}</div>
         <div class="bar" style="width:${x.score}%" aria-hidden="true"></div></div>
       <span class="score" aria-label="${esc(t("scoreAria", { s: x.score }))}">${x.score}</span></li>`;
   }

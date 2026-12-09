@@ -45,6 +45,9 @@ const SNOWMAKING_COVER = { high: 0.45, medium: 0.25, low: 0.05 };
 
 // Natural snow depth (cm, modelled at mid-mountain) that counts as a skiable base on groomed runs.
 SKI.GOOD_DEPTH = 40;
+// Highlights in the ranking: a skiable natural base right now (GOOD_DEPTH), a deep one, and a powder-sized snowfall.
+SKI.DEEP_DEPTH = 100;
+SKI.POWDER_CM = 20;
 
 /**
  * How the trip's calendar dates went in each of the last 10 winters.
@@ -225,7 +228,7 @@ SKI.evaluate = function (state, data) {
 
     // ---- snow amount: live forecast when the dates are close, typical amounts when they're not ----
     const fc = forecast?.[r.id];
-    let fresh = null, tripSnow = null, rainDays = 0, coverage = 0, last60 = null;
+    let fresh = null, tripSnow = null, rainDays = 0, coverage = 0, last60 = null, next7 = null;
     const depth = fc?.depthCm ?? null;
     if (fc) {
       const inRange = fc.days.filter(d => d.date >= addDays(state.start, -5) && d.date <= last);
@@ -235,6 +238,7 @@ SKI.evaluate = function (state, data) {
       if (tripDays.length) tripSnow = tripDays.reduce((s, d) => s + d.snow, 0);
       rainDays = tripDays.filter(d => d.rain > 3 && d.tmax > 2).length;
       last60 = fc.days.filter(d => d.date < today).reduce((s, d) => s + d.snow, 0);
+      next7 = fc.days.filter(d => d.date >= today && d.date < addDays(today, 7)).reduce((s, d) => s + d.snow, 0);
     }
     const typical = past ? 0.65 * clamp01(past.medianDepth / 100) + 0.35 * clamp01(past.medianRecent / 40) : natural;
     let amount = typical;
@@ -259,7 +263,7 @@ SKI.evaluate = function (state, data) {
     const reasons = [...new Set(crowdDays.flatMap(d => d.reasons.filter(x => x.kind !== "weekend").map(x => x.label)))];
 
     return {
-      r, cars, drives, avgH, maxH, routesReady, cost, open, fresh, tripSnow, depth, rainDays, coverage, last60,
+      r, cars, drives, avgH, maxH, routesReady, cost, open, fresh, tripSnow, depth, rainDays, coverage, last60, next7,
       past, natural, certainty,
       crowdReasons: reasons, crowdDays,
       parts: {

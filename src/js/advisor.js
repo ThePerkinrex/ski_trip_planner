@@ -42,6 +42,8 @@ SKI.advise = function (state, rows, status) {
     const { good, n, worst } = top.past;
     if (good / n < 0.6) {
       notes.push({ id: top.r.id, text: t("a_unsure", { name: top.r.name, g: good, n, w: worst.winter, d: Math.round(worst.depth), sm: sm(top.r) }) });
+    } else if (good / n < 0.9) {
+      notes.push({ id: top.r.id, text: t("a_fair", { name: top.r.name, g: good, n, sm: sm(top.r) }) });
     } else {
       notes.push({ id: top.r.id, text: t("a_sure", { name: top.r.name, g: good, n }) });
     }
@@ -51,7 +53,7 @@ SKI.advise = function (state, rows, status) {
     notes.push({ id: surest.r.id, text: t("a_safest", { name: surest.r.name, g: surest.past.good, n: surest.past.n, sm: sm(surest.r) }) });
   }
 
-  const powder = ok.filter(x => (x.fresh ?? 0) >= 20).sort((a, b) => b.fresh - a.fresh)[0];
+  const powder = ok.filter(x => (x.fresh ?? 0) >= SKI.POWDER_CM).sort((a, b) => b.fresh - a.fresh)[0];
   if (powder) notes.push({ id: powder.r.id, text: t("a_powder", { name: powder.r.name, cm: Math.round(powder.fresh) }) });
 
   const rainy = ok.slice(0, 5).filter(x => x.rainDays > 0);

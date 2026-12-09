@@ -40,7 +40,9 @@ becomes a band across the top.
 
 The page is in English, Spanish and Catalan. It follows the browser's language, and the EN / ES / CA switch
 in the header overrides it (remembered in this browser). Dates, euros and holiday names follow the language.
-Snow certainty is shown as a coloured badge that always carries its word (snow-sure, usually good snow, a
+In the ranking, blue pills flag a good natural base right now (40 cm or more at mid-mountain in the
+model; "deep" from 100 cm) and powder: 20 cm or more of new snow around your dates, or in the next 7 days
+when your dates are beyond the forecast. Snow certainty is shown as a coloured badge that always carries its word (snow-sure, usually good snow, a
 gamble), and resorts show their site icon and country flag.
 Each car has its own colour (up to six, then grey), shown on its card, on its people's rows, on the map
 pins and in the trip tables; a car keeps its colour when others are removed. Light and dark follow the
