@@ -270,7 +270,7 @@ var SKI = window.SKI = window.SKI || {};
         const car = { id: uid(), name: "", driver: f.id, ...NEW_CAR };
         state.cars.push(car); f.car = car.id;
       }
-      state.friends.push(f); save(); renderFriends(); renderCars();
+      state.friends.push(f); save(); renderFriends(); renderCars(); render();
       $("#friends li:last-child input").focus();
     });
     $("#addCar").addEventListener("click", () => {
@@ -693,7 +693,7 @@ var SKI = window.SKI = window.SKI || {};
       : `${(r.pass % 1 ? r.pass.toFixed(2).replace(".", ",") : r.pass) + " €"} a day${{ online: " online", window: " at the ticket office", from: " (from, varies by date)", high: " (high season)", train: " incl. rack railway" }[r.price.kind] || ""}`;
     const lines = [];
     if (c.offer?.kind === "pack") {
-      lines.push([`Pack: ${offerText(c.offer)}`, c.pack]);
+      lines.push([offerText(c.offer), c.pack]);
       if (c.extraDays) lines.push([`${c.extraDays} more lift day${c.extraDays > 1 ? "s" : ""} at ${passLabel}`, c.lift]);
       if (c.extraNights) lines.push([`${c.extraNights} more night${c.extraNights > 1 ? "s" : ""} at our estimate of ${eur(r.lodging)}`, c.lodging]);
     } else {
