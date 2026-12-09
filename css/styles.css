@@ -152,7 +152,9 @@ button, input { font: inherit; color: inherit; }
   border: 1px solid var(--rule); border-radius: 3px; padding: 0.4rem 0.5rem;
   background: var(--ground); color: var(--ink); min-width: 0;
 }
-.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+/* form controls take their column's width rather than their own intrinsic width, so nothing pokes out on phones */
+.field input, .field select { width: 100%; min-width: 0; box-sizing: border-box; }
 
 /* friends */
 .friends { list-style: none; margin: 0 0 0.75rem; padding: 0; display: grid; gap: 0.6rem; }
@@ -336,7 +338,7 @@ button, input { font: inherit; color: inherit; }
 .key-facts .ico { width: 1.05rem; height: 1.05rem; margin-right: 0.3rem; color: var(--ink-soft); }
 .key-facts .busy-dot { margin-right: 0.25rem; }
 .key-facts .kf-good .ico { color: var(--good-ink); } .key-facts .kf-fair .ico { color: var(--fair-ink); } .key-facts .kf-poor .ico { color: var(--poor-ink); }
-.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--rule); margin: 0.4rem 0 0.2rem; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0 0.25rem; border-bottom: 1px solid var(--rule); margin: 0.4rem 0 0.2rem; }
 .tabs [role="tab"] {
   border: 0; background: none; cursor: pointer; white-space: nowrap;
   font: 600 1.05rem var(--display); letter-spacing: 0.01em; color: var(--ink-soft);
@@ -450,14 +452,20 @@ button, input { font: inherit; color: inherit; }
 /* phones: the stub becomes a band across the top of the ticket so the body gets the full width */
 @media (max-width: 560px) {
   .ticket { grid-template-columns: 1fr; }
-  .ticket { -webkit-mask: none; mask: none; }
-  .stub { flex-direction: row; align-items: baseline; gap: 0.4rem; padding: 0.55rem 1rem; border-radius: 6px 6px 0 0; background-size: 600px auto; }
-  .stub::after { top: auto; bottom: -1px; left: 8px; right: 8px; width: auto; height: 2px; background: repeating-linear-gradient(to right, var(--paper) 0 5px, transparent 5px 10px); }
+  /* the perforation runs across, so the notches sit at its left and right ends */
+  .ticket {
+    --stub-h: 3.1rem;
+    -webkit-mask: radial-gradient(circle 9px at 0 var(--stub-h), #0000 97%, #000) left / 51% 100% no-repeat,
+                  radial-gradient(circle 9px at 100% var(--stub-h), #0000 97%, #000) right / 51% 100% no-repeat;
+            mask: radial-gradient(circle 9px at 0 var(--stub-h), #0000 97%, #000) left / 51% 100% no-repeat,
+                  radial-gradient(circle 9px at 100% var(--stub-h), #0000 97%, #000) right / 51% 100% no-repeat;
+  }
+  .stub { height: var(--stub-h); box-sizing: border-box; flex-direction: row; align-items: center; gap: 0.4rem; padding: 0 1.2rem; border-radius: 6px 6px 0 0; background-size: 600px auto; }
+  .stub::after { top: auto; bottom: -1px; left: 14px; right: 14px; width: auto; height: 2px; background: repeating-linear-gradient(to right, var(--paper) 0 5px, transparent 5px 10px); }
   .stub .big { font-size: 2rem; }
   .stub .flag-text { margin: 0 0 0 auto; writing-mode: horizontal-tb; transform: none; }
   .ticket-body { padding: 0.9rem 1rem 1.1rem; }
   .ticket-body h2 { font-size: 1.7rem; flex-wrap: nowrap; }
-  .tabs { flex-wrap: wrap; overflow: visible; }
   .specs { gap: 0.3rem 0.9rem; }
 }
 .key-facts b { white-space: nowrap; }

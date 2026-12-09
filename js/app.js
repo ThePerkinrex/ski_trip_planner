@@ -379,7 +379,7 @@ var SKI = window.SKI = window.SKI || {};
     // language switch
     document.querySelectorAll("#langSwitch button").forEach(b => {
       b.setAttribute("aria-pressed", b.dataset.lang === SKI.LANG);
-      b.addEventListener("click", () => { if (b.dataset.lang !== SKI.LANG) SKI.setLang(b.dataset.lang); });
+      b.addEventListener("click", () => { if (b.dataset.lang !== SKI.LANG) { keepPlace(); SKI.setLang(b.dataset.lang); } });
     });
   }
 
@@ -900,6 +900,20 @@ var SKI = window.SKI = window.SKI || {};
     $("#navCardLabel").textContent = sel ? sel.name : t("navCard");
   }
 
+  // ---------- keep your place across the reload a language change needs ----------
+  const SCROLLERS = [".controls", ".main", ".ticket-col"];
+  function keepPlace() {
+    if (view) scrollMemo[view] = window.scrollY;
+    sessionStorage.setItem("ski:ui", JSON.stringify({
+      view, selectedId, cardTab, memo: scrollMemo, win: window.scrollY,
+      cols: SCROLLERS.map(q => $(q)?.scrollTop || 0),
+      panels: [...document.querySelectorAll("#ticket details")].map(d => d.open),
+    }));
+  }
+  const place = JSON.parse(sessionStorage.getItem("ski:ui") || "null");
+  sessionStorage.removeItem("ski:ui");
+  if (place) { selectedId = place.selectedId; cardTab = place.cardTab || cardTab; Object.assign(scrollMemo, place.memo); }
+
   // ---------- boot ----------
   SKI.translatePage();
   tidyCars();
@@ -909,8 +923,20 @@ var SKI = window.SKI = window.SKI || {};
   renderCars();
   renderDates();
   render();
-  setView(state.friends.some(f => f.place) ? "resorts" : "trip", false);
+  setView(place?.view || (state.friends.some(f => f.place) ? "resorts" : "trip"), false);
   history.replaceState({ ...history.state, view }, "");
+  if (place) {
+    document.querySelectorAll("#ticket details").forEach((d, i) => { if (place.panels?.[i]) d.open = true; });
+    // restore scroll now and again once late-loading content (forecast, routes) has settled the heights
+    let touched = false;
+    ["wheel", "touchstart", "keydown", "mousedown"].forEach(ev => addEventListener(ev, () => (touched = true), { once: true, passive: true }));
+    const restore = () => {
+      if (touched) return;
+      SCROLLERS.forEach((q, i) => { const el = $(q); if (el) el.scrollTop = place.cols[i]; });
+      window.scrollTo(0, place.win);
+    };
+    restore(); setTimeout(restore, 400); setTimeout(restore, 1500);
+  }
   loadForecast();
   loadHistory();
   loadRoutes().then(fitMap);
