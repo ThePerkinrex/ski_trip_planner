@@ -15,9 +15,9 @@ const OUT = path.join(__dirname, "..", "img");
 
 const VIEWS = [
   // a wide strip along the whole range, for the masthead
-  { file: "topo-range.svg", z: 9, west: -2.0, east: 3.4, south: 42.2, north: 43.2, step: 4, interval: 150, index: 750, opacity: 0.09 },
+  { file: "topo-range.svg", z: 9, west: -2.0, east: 3.4, south: 42.2, north: 43.2, step: 4, interval: 250, index: 1000, opacity: 0.07 },
   // a tall crop over Aneto, Posets and the Aran valley, for the settings rail and the ticket stub
-  { file: "topo-aneto.svg", z: 10, west: 0.2, east: 0.9, south: 42.3, north: 42.95, step: 2, interval: 100, index: 500, opacity: 0.06 },
+  { file: "topo-aneto.svg", z: 10, west: 0.2, east: 0.9, south: 42.3, north: 42.95, step: 2, interval: 200, index: 1000, opacity: 0.05 },
 ];
 
 const lon2x = (lon, z) => ((lon + 180) / 360) * 2 ** z;
