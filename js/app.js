@@ -385,9 +385,14 @@ var SKI = window.SKI = window.SKI || {};
 
   // ---------- map ----------
   let map, resortLayer, homeLayer;
+  const phoneQuery = matchMedia("(max-width: 760px)");
+  const isPhone = () => phoneQuery.matches;
+  const scrollMemo = {};
+  let view = null;
   function initMap() {
     // the map sits in a scrolling column: the wheel scrolls the page, Ctrl + wheel zooms the map
-    map = L.map("map", { zoomControl: true, scrollWheelZoom: false }).setView([41.5, 0.5], 6);
+    // on touch phones one finger scrolls the page rather than dragging the map; pinch still zooms
+    map = L.map("map", { zoomControl: true, scrollWheelZoom: false, dragging: !(L.Browser.mobile && isPhone()) }).setView([41.5, 0.5], 6);
     const el = $("#map"), hint = document.createElement("div");
     hint.className = "map-hint"; hint.textContent = t("ctrlZoom"); hint.hidden = true;
     el.append(hint);
@@ -834,9 +839,30 @@ var SKI = window.SKI = window.SKI || {};
     renderRanking(); renderTicket(); renderMap();
     const r = SKI.RESORTS.find(z => z.id === id);
     if (pan && r) map.panTo([r.lat, r.lon]);
-    if (window.innerWidth < 1200) $("#ticket").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (isPhone()) { scrollMemo.card = 0; setView("card"); }
+    else if (window.innerWidth < 1200) $("#ticket").scrollIntoView({ behavior: "smooth", block: "start" });
     else $(".ticket-col").scrollTop = 0;
   }
+
+  // ---------- phones: one screen at a time, switched from the bottom bar ----------
+  function setView(v, push = true) {
+    if (view === v) return;
+    if (view) scrollMemo[view] = window.scrollY;
+    view = v;
+    $(".layout").dataset.view = v;
+    document.querySelectorAll("#phoneNav button").forEach(b => {
+      if (b.dataset.go === v) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
+    if (push && isPhone()) history.pushState({ view: v }, "");
+    window.scrollTo(0, scrollMemo[v] || 0);
+    if (v === "resorts" && map) setTimeout(() => map.invalidateSize(), 0);
+  }
+  document.addEventListener("click", e => {
+    const go = e.target.closest("[data-go]");
+    if (go) setView(go.dataset.go);
+  });
+  window.addEventListener("popstate", e => { if (e.state?.view) setView(e.state.view, false); });
+  phoneQuery.addEventListener("change", () => map && setTimeout(() => map.invalidateSize(), 0));
   document.addEventListener("click", e => {
     const el = e.target.closest("[data-id]");
     if (el && (el.classList.contains("rank-row") || el.closest(".advisor"))) select(el.dataset.id);
@@ -870,6 +896,8 @@ var SKI = window.SKI = window.SKI || {};
   function render() {
     rows = SKI.evaluate(state, data);
     renderStatus(); renderTripLine(); renderAdvisor(); renderRanking(); renderTicket(); renderMap(); renderSummaries();
+    const sel = SKI.RESORTS.find(r => r.id === selectedId);
+    $("#navCardLabel").textContent = sel ? sel.name : t("navCard");
   }
 
   // ---------- boot ----------
@@ -881,6 +909,8 @@ var SKI = window.SKI = window.SKI || {};
   renderCars();
   renderDates();
   render();
+  setView(state.friends.some(f => f.place) ? "resorts" : "trip", false);
+  history.replaceState({ ...history.state, view }, "");
   loadForecast();
   loadHistory();
   loadRoutes().then(fitMap);

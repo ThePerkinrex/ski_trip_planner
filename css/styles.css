@@ -409,12 +409,41 @@ button, input { font: inherit; color: inherit; }
   .main { grid-area: main; }
   .ticket-col { grid-area: card; }
 }
+.phone-nav, .phone-only { display: none; }
+/* phones: one screen at a time (settings, ranking + map, resort card), switched from a bottom bar
+   that mirrors the night-blue header */
 @media (max-width: 760px) {
-  .layout { grid-template-columns: 1fr; grid-template-areas: "controls" "main" "card"; }
+  body { padding-bottom: calc(3.6rem + env(safe-area-inset-bottom)); }
+  .layout { display: block; }
+  .layout[data-view="trip"] > :not(.controls),
+  .layout[data-view="resorts"] > :not(.main),
+  .layout[data-view="card"] > :not(.ticket-col) { display: none; }
   .controls { border-right: 0; }
-  .masthead { padding: 0.8rem 1rem; }
-  .masthead-actions { margin-left: 0; }
-  .ranking-col, .ticket-col { padding: 1rem; }
+  .masthead { padding: 0.65rem 1rem 0.6rem; gap: 0.35rem 1rem; }
+  .wordmark { font-size: 1.5rem; }
+  .trip-line { font-size: 0.85rem; flex-basis: 100%; }
+  .masthead-actions { margin-left: 0; flex-wrap: wrap; gap: 0.5rem; }
+  .masthead .status:empty { display: none; }
+  .map { height: 36vh; min-height: 220px; }
+  .map-hint { display: none; }
+  .ranking-col { padding: 1rem; }
+  .ticket-col { padding: 0.75rem; }
+  .phone-only { display: block; }
+  .to-ranking { width: 100%; margin-top: 1rem; padding: 0.7rem; font-size: 1rem; }
+  .phone-nav {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 1100;
+    background: var(--night); color: var(--night-soft);
+    padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.08);
+  }
+  .phone-nav button {
+    all: unset; cursor: pointer; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 0.15rem;
+    padding: 0.5rem 0.4rem 0.45rem; font-size: 0.78rem; font-weight: 600;
+  }
+  .phone-nav button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .phone-nav .ico { width: 1.35rem; height: 1.35rem; }
+  .phone-nav button[aria-current="page"] { color: var(--night-ink); box-shadow: inset 0 3px 0 var(--red); }
+  .phone-nav button:focus-visible { outline: 2px solid var(--red); outline-offset: -4px; }
   .ticket { --stub-w: 4.5rem; }
   .stub .big { font-size: 2.4rem; }
 }

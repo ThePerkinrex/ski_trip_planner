@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Ski trip planner</title>
   <script>
     // apply a saved light/dark choice before the page paints; no choice means follow the system
@@ -74,6 +74,7 @@
         <summary><h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V5.5A1.5 1.5 0 0 1 6.5 4H19v13H6.5A1.5 1.5 0 0 0 5 18.5 1.5 1.5 0 0 0 6.5 20H19"/></svg><span data-i18n="guide">How to read this, and some advice</span></h2></summary>
         <div id="guide"></div>
       </details>
+      <button class="btn phone-only to-ranking" type="button" data-go="resorts" data-i18n="seeRanking">See the ranking</button>
     </aside>
 
     <main class="main" aria-label="Resorts" data-i18n-aria="resortsLabel">
@@ -93,6 +94,13 @@
       <div class="ticket-wrap"><article class="ticket" id="ticket"></article></div>
     </section>
   </div>
+
+  <!-- phones only: one screen at a time -->
+  <nav class="phone-nav" id="phoneNav" data-i18n-aria="phoneNav" aria-label="Sections">
+    <button type="button" data-go="trip"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M5 10V4M12 20v-8M12 8V4M19 20v-4M19 12V4M3 14h4M10 8h4M17 16h4"/></svg><span data-i18n="navTrip">Trip</span></button>
+    <button type="button" data-go="resorts"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg><span data-i18n="navResorts">Ranking</span></button>
+    <button type="button" data-go="card"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V6h18v2a2.5 2.5 0 0 0 0 5v5H3v-5a2.5 2.5 0 0 0 0-5Z"/><path d="M14 6v12" stroke-dasharray="2 2"/></svg><span id="navCardLabel" data-i18n="navCard">Resort</span></button>
+  </nav>
 
   <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
 

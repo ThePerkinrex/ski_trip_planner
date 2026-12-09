@@ -32,7 +32,11 @@ On a wide screen the page has three columns that scroll on their own: settings (
 show a one-line summary when closed), the map and ranking, and the selected resort's card ("the ticket").
 The card has tabs: Overview (slopes, notes, score breakdown), Snow (past winters and forecast),
 Dates & crowds (a busy-days calendar; click a day to move the trip) and Trip & cost (cost, places to
-stay, drives). Narrower screens stack the columns; on phones the ticket's stub becomes a band across the top.
+stay, drives). Tablets stack the columns. Phones show one screen at a time, switched from a bottom bar: Trip
+(settings), Ranking (map and list) and the selected resort's card. Tapping a resort opens its card,
+the phone's back button goes to the previous screen, each screen keeps its scroll position, and one
+finger scrolls the page instead of dragging the map (pinch still zooms). On phones the ticket's stub
+becomes a band across the top.
 
 The page is in English, Spanish and Catalan. It follows the browser's language, and the EN / ES / CA switch
 in the header overrides it (remembered in this browser). Dates, euros and holiday names follow the language.
