@@ -105,6 +105,35 @@ function contours(grid, W, H, level) {
   return lines;
 }
 
+// 3×3 box blur, in place
+function blur(g, W, H) {
+  const src = Float32Array.from(g);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let s = 0, n = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const xx = x + i, yy = y + j;
+      if (xx >= 0 && yy >= 0 && xx < W && yy < H) { s += src[yy * W + xx]; n++; }
+    }
+    g[y * W + x] = s / n;
+  }
+}
+
+// Catmull-Rom spline through the points, written as cubic Béziers
+function smoothPath(pts, fmt) {
+  const closed = pts.length > 3 && Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) < 0.01;
+  const P = closed ? pts.slice(0, -1) : pts, n = P.length;
+  const at = i => closed ? P[(i + n) % n] : P[Math.max(0, Math.min(n - 1, i))];
+  let d = `M${fmt(P[0][0])} ${fmt(P[0][1])}`;
+  const last = closed ? n : n - 1;
+  for (let i = 0; i < last; i++) {
+    const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += `C${fmt(c1[0])} ${fmt(c1[1])} ${fmt(c2[0])} ${fmt(c2[1])} ${fmt(p2[0])} ${fmt(p2[1])}`;
+  }
+  return closed ? d + "Z" : d;
+}
+
 // Ramer–Douglas–Peucker
 function simplify(pts, tol) {
   if (pts.length < 3) return pts;
@@ -135,14 +164,15 @@ async function build(v) {
     for (let j = 0; j < v.step; j++) for (let i = 0; i < v.step; i++) s += Math.max(0, all[(cy0 + y * v.step + j) * TW + cx0 + x * v.step + i]);
     grid[y * W + x] = s / v.step ** 2;
   }
+  blur(grid, W, H); blur(grid, W, H); // rounder contours, no pixel steps
   let max = 0; for (const e of grid) max = Math.max(max, e);
   const fmt = n => (Math.round(n * 10) / 10).toString();
   let minor = "", major = "", count = 0;
   for (let level = v.interval; level < max; level += v.interval) {
     for (const line of contours(grid, W, H, level)) {
-      const pts = simplify(line, 0.35);
+      const pts = simplify(line, 0.5);
       if (pts.length < 3 && Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) < 4) continue; // drop specks
-      const d = "M" + pts.map(p => `${fmt(p[0])} ${fmt(p[1])}`).join("L");
+      const d = smoothPath(pts, fmt);
       if (level % v.index === 0) major += d; else minor += d;
       count++;
     }

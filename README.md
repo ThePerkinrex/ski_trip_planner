@@ -23,7 +23,7 @@ It ranks resorts in Spain, Andorra, the French Pyrenees and (optionally) the Alp
   resort on site, 60/40 when its score is computed from facts only.
 - **Quiet days**: weekends, puentes, and the official public and school holidays of the regions that fill each
   resort. The holiday dates are sourced. Which regions count for each resort, and how busy they make it, is our
-  estimate. A busy-days calendar under "When" lets you pick a quieter start.
+  estimate. A busy-days calendar on each resort's card lets you pick a quieter start.
 
 Weight each factor with the sliders. The **Our read** panel gives written recommendations: the top pick
 and why, near-ties, powder alerts, rain warnings, the fairest drive and the budget pick.
@@ -32,10 +32,16 @@ On a wide screen the page has three columns that scroll on their own: settings (
 show a one-line summary when closed), the map and ranking, and the selected resort's card ("the ticket").
 The card has tabs: Overview (slopes, notes, score breakdown), Snow (past winters and forecast),
 Dates & crowds (a busy-days calendar; click a day to move the trip) and Trip & cost (cost, places to
-stay, drives). Narrower screens stack the columns.
+stay, drives). Narrower screens stack the columns; on phones the ticket's stub becomes a band across the top.
+
+The page is in English, Spanish and Catalan. It follows the browser's language, and the EN / ES / CA switch
+in the header overrides it (remembered in this browser). Dates, euros and holiday names follow the language.
+Snow certainty is shown as a coloured badge that always carries its word (snow-sure, usually good snow, a
+gamble), and resorts show their site icon and country flag.
 
 The faint contour lines on dark surfaces are the real Pyrenees (the whole range in the header, the
-Aneto–Posets massif in the settings rail and on the ticket stub), drawn from open elevation data.
+Aneto–Posets massif in the settings rail and on the ticket stub), drawn from open elevation data,
+smoothed into curves.
 
 ## Run it
 
@@ -65,7 +71,8 @@ their planner loads your setup.
 | Contour backgrounds | AWS Terrain Tiles (Mapzen; SRTM, EU-DEM), traced into `img/*.svg` by `node scripts/build-topo.js` | static |
 | Green vs blue split | OpenStreetMap run tags via OpenSkiMap.org, prebuilt into `js/slopes-data.js` by `node scripts/build-slopes.js` | rebuild each season |
 | Public and school holidays | OpenHolidays API (Spain, Andorra and France public holidays; French and Andorran school holidays), the BOE for Spain's 2027 public holidays, and each Spanish region's school calendar. Prebuilt into `js/holidays-data.js` by `node scripts/build-holidays.js 2026` | rebuild each season |
-| Resort notes, prices | `js/data.js`, hand-curated | n/a |
+| Resort notes, prices | `js/data.js`, hand-curated; Spanish and Catalan versions in `js/i18n-content.js` | n/a |
+| Resort icons | Each resort's own site icon, fetched once by `node scripts/build-logos.js` into `img/logos/` | static |
 
 - OSRM durations assume free-flowing traffic and open roads. Snow on passes such as Bonaigua, Envalira
   or Portalet can add a lot of time.
@@ -86,6 +93,9 @@ their planner loads your setup.
 ```
 index.html        page structure
 css/styles.css    styles (light and dark)
+js/i18n.js        language detection, the EN / ES / CA switch and all interface text
+js/i18n-content.js  Spanish and Catalan resort notes, guide, monthly tips and price notes
+js/logos-data.js    generated: which resorts have an icon in img/logos/
 js/data.js        resorts, slopes, ratings, lift prices with sources, snowmaking, holiday catchments, advice text
 js/history-data.js  generated: daily snowfall for the last 10 winters
 js/holidays-data.js generated: public and school holidays for the season
@@ -94,6 +104,7 @@ scripts/build-history.js  rebuilds history-data.js (slow on purpose, to respect 
 scripts/build-holidays.js rebuilds holidays-data.js
 scripts/build-slopes.js   rebuilds slopes-data.js
 scripts/build-topo.js     rebuilds the contour backgrounds in img/
+scripts/build-logos.js    fetches resort icons into img/logos/
 js/services.js    OSRM routing, Nominatim search, Open-Meteo forecast and caching
 js/scoring.js     component scores and the 0–100 match
 js/advisor.js     written recommendations

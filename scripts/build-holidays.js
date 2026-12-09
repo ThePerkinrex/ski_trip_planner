@@ -41,25 +41,43 @@ const ES_SCHOOL_2026 = [
 // hadn't published Spain's 2027 calendar yet. null regions = all of Spain.
 const BOE = "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21254";
 const ES_PUBLIC_2027 = [
-  ["2027-01-01", "New Year's Day", null],
-  ["2027-01-06", "Epiphany", null],
-  ["2027-03-01", "Andalusia Day", ["AN"]],
-  ["2027-03-01", "Balearic Islands Day", ["IB"]],
-  ["2027-03-19", "St Joseph's Day", ["GA", "MD", "MC", "NC", "VC"]],
-  ["2027-03-25", "Maundy Thursday", ["AN", "AR", "AS", "IB", "CN", "CB", "CM", "CL", "EX", "GA", "MD", "MC", "NC", "PV", "RI", "CE", "ML"]],
-  ["2027-03-26", "Good Friday", null],
-  ["2027-03-29", "Easter Monday", ["IB", "CT", "NC", "PV", "RI", "VC"]],
-  ["2027-04-23", "Aragon Day", ["AR"]],
-  ["2027-04-23", "Castile and León Day", ["CL"]],
+  ["2027-01-01", ["New Year's Day", "Año Nuevo", "Cap d'Any"], null],
+  ["2027-01-06", ["Epiphany", "Epifanía del Señor", "Reis"], null],
+  ["2027-03-01", ["Andalusia Day", "Día de Andalucía", "Dia d'Andalusia"], ["AN"]],
+  ["2027-03-01", ["Balearic Islands Day", "Día de les Illes Balears", "Dia de les Illes Balears"], ["IB"]],
+  ["2027-03-19", ["St Joseph's Day", "San José", "Sant Josep"], ["GA", "MD", "MC", "NC", "VC"]],
+  ["2027-03-25", ["Maundy Thursday", "Jueves Santo", "Dijous Sant"], ["AN", "AR", "AS", "IB", "CN", "CB", "CM", "CL", "EX", "GA", "MD", "MC", "NC", "PV", "RI", "CE", "ML"]],
+  ["2027-03-26", ["Good Friday", "Viernes Santo", "Divendres Sant"], null],
+  ["2027-03-29", ["Easter Monday", "Lunes de Pascua", "Dilluns de Pasqua"], ["IB", "CT", "NC", "PV", "RI", "VC"]],
+  ["2027-04-23", ["Aragon Day", "San Jorge, Día de Aragón", "Sant Jordi, Dia d'Aragó"], ["AR"]],
+  ["2027-04-23", ["Castile and León Day", "Fiesta de Castilla y León", "Festa de Castella i Lleó"], ["CL"]],
 ];
 
+// Spanish and Catalan names for holidays OpenHolidays only names in English (Andorra lacks Spanish, France both)
+const NAMES = {
+  "All Saints Holidays": ["Vacaciones de Todos los Santos", "Vacances de Tots Sants"],
+  "All Saints' Day": ["Todos los Santos", "Tots Sants"], "All Saints Day": ["Todos los Santos", "Tots Sants"],
+  "Armistice Day": ["Día del Armisticio", "Dia de l'Armistici"],
+  "Immaculate Conception": ["Inmaculada Concepción", "Immaculada Concepció"],
+  "Christmas Holidays": ["Vacaciones de Navidad", "Vacances de Nadal"], "Christmas holidays": ["Vacaciones de Navidad", "Vacances de Nadal"],
+  "Christmas Day": ["Navidad", "Nadal"], "St. Stephen's Day": ["San Esteban", "Sant Esteve"],
+  "New Year's Day": ["Año Nuevo", "Cap d'Any"], "Epiphany": ["Reyes", "Reis"],
+  "Winter Holidays": ["Vacaciones de invierno", "Vacances d'hivern"],
+  "Carnival": ["Carnaval", "Carnaval"], "Carnival holidays": ["Vacaciones de Carnaval", "Vacances de Carnaval"],
+  "Constitution Day": ["Día de la Constitución", "Dia de la Constitució"],
+  "Easter holidays": ["Vacaciones de Semana Santa", "Vacances de Setmana Santa"],
+  "Good Friday": ["Viernes Santo", "Divendres Sant"], "Easter Monday": ["Lunes de Pascua", "Dilluns de Pasqua"],
+  "Spring Holidays": ["Vacaciones de primavera", "Vacances de primavera"],
+};
+const named = (en, es, ca) => ({ en, es: es || NAMES[en]?.[0] || en, ca: ca || NAMES[en]?.[1] || en });
+
 async function get(kind, country) {
-  const url = `https://openholidaysapi.org/${kind}?countryIsoCode=${country}&languageIsoCode=EN&validFrom=${from}&validTo=${to}`;
+  const url = `https://openholidaysapi.org/${kind}?countryIsoCode=${country}&validFrom=${from}&validTo=${to}`;
   const res = await fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(30000) });
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
   return (await res.json()).map(h => ({
     from: h.startDate, to: h.endDate,
-    name: h.name?.find(n => n.language === "EN")?.text || h.name?.[0]?.text || "Holiday",
+    name: (() => { const n = l => h.name?.find(x => x.language === l)?.text; return named(n("EN") || h.name?.[0]?.text || "Holiday", n("ES"), n("CA")); })(),
     type: kind === "PublicHolidays" ? "public" : "school",
     country,
     regions: h.nationwide ? null : (h.subdivisions || []).map(s => `${country}-${s.shortName}`),
@@ -76,14 +94,14 @@ async function get(kind, country) {
   const kept = list.filter(h => h.country !== "FR" || !h.regions || h.regions.some(r => /^FR-Z[ABC]$/.test(r)));
   if (!kept.some(h => h.country === "ES" && h.type === "public" && h.from >= `${year + 1}-01-01`)) {
     for (const [d, name, regions] of ES_PUBLIC_2027) {
-      kept.push({ from: d, to: d, name, type: "public", country: "ES", regions: regions && regions.map(r => `ES-${r}`), source: BOE });
+      kept.push({ from: d, to: d, name: named(...name), type: "public", country: "ES", regions: regions && regions.map(r => `ES-${r}`), source: BOE });
     }
   }
   for (const [region, xmas, easter, extra, source, note] of ES_SCHOOL_2026) {
     const add = (f, t, name) => kept.push({ from: f, to: t, name, type: "school", country: "ES", regions: [`ES-${region}`], source, note: note || "" });
-    add(...xmas, "Christmas school holidays");
-    add(...easter, "Easter school holidays");
-    extra.forEach(([f, t, name]) => add(f, t, name));
+    add(...xmas, named("Christmas school holidays", "Vacaciones escolares de Navidad", "Vacances escolars de Nadal"));
+    add(...easter, named("Easter school holidays", "Vacaciones escolares de Semana Santa", "Vacances escolars de Setmana Santa"));
+    extra.forEach(([f, t, name]) => add(f, t, named(name, name, name === "Semana Blanca" ? "Setmana Blanca" : name)));
   }
   kept.sort((a, b) => a.from.localeCompare(b.from));
   const out = path.join(__dirname, "..", "js", "holidays-data.js");

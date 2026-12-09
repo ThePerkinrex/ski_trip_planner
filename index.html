@@ -9,63 +9,69 @@
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 </head>
 <body>
   <header class="masthead">
-    <h1 class="wordmark">Ski trip planner</h1>
+    <h1 class="wordmark" data-i18n="appTitle">Ski trip planner</h1>
     <p class="trip-line" id="tripLine"></p>
     <div class="masthead-actions">
       <span class="status" id="status" role="status" aria-live="polite"></span>
-      <button class="btn" id="shareBtn" type="button">Copy share link</button>
+      <div class="lang-switch" id="langSwitch" role="group" data-i18n-aria="language" aria-label="Language">
+        <button type="button" data-lang="en" lang="en" title="English">EN</button>
+        <button type="button" data-lang="es" lang="es" title="Español">ES</button>
+        <button type="button" data-lang="ca" lang="ca" title="Català">CA</button>
+      </div>
+      <button class="btn" id="shareBtn" type="button" data-i18n="share">Copy share link</button>
     </div>
   </header>
 
   <div class="layout">
-    <aside class="controls" aria-label="Trip settings">
+    <aside class="controls" aria-label="Trip settings" data-i18n-aria="settingsLabel">
       <details class="panel" data-panel="who" open>
-        <summary><h2>Who's going</h2><span class="sum" id="sumWho"></span></summary>
+        <summary><h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"/><circle cx="10" cy="8" r="3.5"/><path d="M20 20v-1.5a3.5 3.5 0 0 0-2.5-3.3M15.5 4.7a3.5 3.5 0 0 1 0 6.6"/></svg><span data-i18n="who">Who's going</span></h2><span class="sum" id="sumWho"></span></summary>
         <ul class="friends" id="friends"></ul>
-        <button class="btn btn-quiet" id="addFriend" type="button">Add a friend</button>
+        <button class="btn btn-quiet" id="addFriend" type="button" data-i18n="addFriend">Add a friend</button>
         <datalist id="quickCities"></datalist>
-        <h3 class="sub-head">Cars</h3>
+        <h3 class="sub-head" data-i18n="cars">Cars</h3>
         <div id="cars" class="cars"></div>
-        <button class="btn btn-quiet" id="addCar" type="button">Add a car</button>
+        <button class="btn btn-quiet" id="addCar" type="button" data-i18n="addCar">Add a car</button>
       </details>
 
       <details class="panel" data-panel="when" open>
-        <summary><h2>When</h2><span class="sum" id="sumWhen"></span></summary>
+        <summary><h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><span data-i18n="when">When</span></h2><span class="sum" id="sumWhen"></span></summary>
         <div class="field-row">
-          <label class="field">First ski day<input type="date" id="start"></label>
-          <label class="field">Ski days<input type="number" id="days" min="1" max="10"></label>
+          <label class="field"><span data-i18n="firstDay">First ski day</span><input type="date" id="start"></label>
+          <label class="field"><span data-i18n="skiDays">Ski days</span><input type="number" id="days" min="1" max="10"></label>
         </div>
         <p class="hint" id="forecastHint"></p>
-        <p class="hint">Each resort's card has a busy-days calendar under "Dates & crowds". Click a day there to move your trip.</p>
+        <p class="hint" data-i18n="calWhere">Each resort's card has a busy-days calendar under "Dates &amp; crowds". Click a day there to move your trip.</p>
       </details>
 
       <details class="panel" data-panel="prefs" open>
-        <summary><h2>What matters most</h2><span class="sum" id="sumPrefs"></span></summary>
+        <summary><h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M5 10V4M12 20v-8M12 8V4M19 20v-4M19 12V4M3 14h4M10 8h4M17 16h4"/></svg><span data-i18n="prefs">What matters most</span></h2><span class="sum" id="sumPrefs"></span></summary>
         <div id="weights" class="weights"></div>
-        <label class="field limit">Longest drive for any car, hours<input type="number" id="maxDrive" min="1" max="20" step="0.5"></label>
+        <label class="field limit"><span data-i18n="maxDrive">Longest drive for any car, hours</span><input type="number" id="maxDrive" min="1" max="20" step="0.5"></label>
         <fieldset class="regions">
-          <legend>Regions</legend>
-          <label><input type="checkbox" value="ES"> Spain</label>
-          <label><input type="checkbox" value="AD"> Andorra</label>
-          <label><input type="checkbox" value="FR"> French Pyrenees</label>
-          <label><input type="checkbox" value="alps"> Alps</label>
+          <legend data-i18n="regions">Regions</legend>
+          <label><input type="checkbox" value="ES"> <span data-i18n="rES">Spain</span></label>
+          <label><input type="checkbox" value="AD"> <span data-i18n="rAD">Andorra</span></label>
+          <label><input type="checkbox" value="FR"> <span data-i18n="rFR">French Pyrenees</span></label>
+          <label><input type="checkbox" value="alps"> <span data-i18n="rAlps">Alps</span></label>
         </fieldset>
       </details>
 
       <details class="panel guide" data-panel="guide">
-        <summary><h2>How to read this, and some advice</h2></summary>
+        <summary><h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V5.5A1.5 1.5 0 0 1 6.5 4H19v13H6.5A1.5 1.5 0 0 0 5 18.5 1.5 1.5 0 0 0 6.5 20H19"/></svg><span data-i18n="guide">How to read this, and some advice</span></h2></summary>
         <div id="guide"></div>
       </details>
     </aside>
 
-    <main class="main" aria-label="Resorts">
-      <div id="map" class="map" aria-label="Map of ski resorts and friends' home towns"></div>
+    <main class="main" aria-label="Resorts" data-i18n-aria="resortsLabel">
+      <div id="map" class="map" aria-label="Map of ski resorts and friends' home towns" data-i18n-aria="mapLabel"></div>
       <section class="ranking-col" aria-labelledby="rankHead">
         <div class="advisor" id="advisor" aria-live="polite"></div>
-        <h2 id="rankHead" class="section-head">Ranking for your group</h2>
+        <h2 id="rankHead" class="section-head" data-i18n="ranking">Ranking for your group</h2>
         <ol class="ranking" id="ranking"></ol>
         <details class="out-of-range" id="outOfRange" hidden>
           <summary></summary>
@@ -74,7 +80,7 @@
       </section>
     </main>
 
-    <section class="ticket-col" aria-label="Selected resort">
+    <section class="ticket-col" aria-label="Selected resort" data-i18n-aria="selectedLabel">
       <article class="ticket" id="ticket"></article>
     </section>
   </div>
@@ -83,7 +89,10 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="js/slopes-data.js"></script>
+  <script src="js/i18n.js"></script>
   <script src="js/data.js"></script>
+  <script src="js/i18n-content.js"></script>
+  <script src="js/logos-data.js"></script>
   <script src="js/history-data.js"></script>
   <script src="js/holidays-data.js"></script>
   <script src="js/services.js"></script>

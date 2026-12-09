@@ -12,6 +12,8 @@
   --muted-mark: #b8c3cf;
   /* crowd levels: one amber hue, light to dark, kept apart from the blue match-score scale */
   --busy-0: #f7f9fb; --busy-1: #fbe3c4; --busy-2: #f0a85a; --busy-3: #b85a12; --busy-ink-3: #ffffff;
+  /* snow-certainty status: always shown with an icon and a word, never colour alone */
+  --good-bg: #e2f3e7; --good-ink: #17643a; --fair-bg: #fdf0cc; --fair-ink: #6e4a00; --poor-bg: #fbe3e5; --poor-ink: #9c1c2a;
   /* piste signage colours */
   --piste-green: #2e9e4f; --piste-blue: #2563c9; --piste-red: #d42a3a; --piste-black: #111111;
   /* the night-blue of a piste-map header, used in both themes; contour lines only go on surfaces this dark */
@@ -35,6 +37,7 @@
     --seq-1: #2a4562; --seq-2: #35628f; --seq-3: #4f86c0; --seq-4: #7fb0e6; --seq-5: #b9d6f5;
     --muted-mark: #4a5a6c;
     --busy-0: #1b2a3c; --busy-1: #4a3a24; --busy-2: #a0652a; --busy-3: #f0a85a; --busy-ink-3: #1b1205;
+    --good-bg: #183a27; --good-ink: #8fdcaa; --fair-bg: #3a3017; --fair-ink: #f2cf78; --poor-bg: #42202a; --poor-ink: #ff9fa8;
     --piste-black: #000000;
     --night: #0a1422; --night-soft: #9fb0c3;
     --topo-rail: url("../img/topo-aneto.svg"); /* rail is dark here */
@@ -93,7 +96,8 @@ button, input { font: inherit; color: inherit; }
 }
 .panel { padding: 0.85rem 1.25rem; border-bottom: 1px solid var(--rule); }
 /* a halo in the rail's own colour keeps contour lines from ever touching the letters */
-.controls :is(h2, h3, p, label, legend, .sum, .place-state, .hint, .seats, .car-members) { text-shadow: 0 0 2px var(--paper), 0 0 4px var(--paper); }
+/* only for text sitting directly on the contours: not inside car boxes or buttons, which have their own fill */
+.controls :is(h2, h3, p, label, legend, .sum, .place-state):not(.car *, .seg *, button *) { text-shadow: 0 0 2px var(--paper), 0 0 4px var(--paper); }
 .panel > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
 .panel > summary::-webkit-details-marker { display: none; }
 .panel > summary h2 { font-size: 1.3rem; display: inline; }
@@ -249,7 +253,8 @@ button, input { font: inherit; color: inherit; }
 .rank-row:hover { background: var(--paper); }
 .rank-row[aria-current="true"] { background: var(--paper); border-left-color: var(--red); }
 .rank-row .pos { font-family: var(--display); font-size: 1.3rem; color: var(--ink-soft); text-align: right; }
-.rank-row .name { font-weight: 600; }
+.rank-row .name { font-weight: 600; display: flex; align-items: center; gap: 0.45rem; }
+.rank-row .badges { margin-top: 0.25rem; }
 .rank-row .facts { font-size: 0.84rem; color: var(--ink-soft); }
 .rank-row .facts span + span::before { content: ", "; }
 .rank-row .score { font-family: var(--display); font-size: 1.6rem; font-weight: 700; text-align: right; line-height: 1; }
@@ -285,10 +290,12 @@ button, input { font: inherit; color: inherit; }
 .ticket::after { bottom: -9px; }
 .stub .big { font-family: var(--display); font-size: 3.4rem; font-weight: 700; line-height: 0.9; }
 .stub .of { font-size: 0.8rem; opacity: 0.75; }
-.stub .flag { margin-top: auto; font-family: var(--display); font-size: 1.05rem; font-weight: 600; writing-mode: vertical-rl; transform: rotate(180deg); opacity: 0.85; }
+.stub .flag-text { margin-top: auto; font-family: var(--display); font-size: 1.05rem; font-weight: 600; writing-mode: vertical-rl; transform: rotate(180deg); opacity: 0.85; }
 
 .ticket-body { padding: 1.1rem 1.3rem 1.3rem; min-width: 0; }
-.ticket-body h2 { font-size: 2.1rem; line-height: 1; }
+.ticket-body h2 { font-size: 2.1rem; line-height: 1; display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; }
+.ticket-body h2 .logo { width: 30px; height: 30px; padding: 3px; }
+.ticket-body h2 .flag { width: 27px; height: 18px; }
 .ticket-body .where { color: var(--ink-soft); margin: 0.25rem 0 0.6rem; }
 .specs { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; margin: 0 0 0.9rem; padding: 0; list-style: none; }
 .specs b { font-family: var(--display); font-size: 1.25rem; font-weight: 600; margin-right: 0.2rem; }
@@ -296,6 +303,10 @@ button, input { font: inherit; color: inherit; }
 .ticket h3 { font-size: 1.15rem; margin: 1.1rem 0 0.45rem; }
 .ticket-head .specs { margin-bottom: 0.5rem; }
 .key-facts { padding-top: 0.5rem; border-top: 1px solid var(--rule); }
+.key-facts li { display: flex; align-items: center; gap: 0.1rem; }
+.key-facts .ico { width: 1.05rem; height: 1.05rem; margin-right: 0.3rem; color: var(--ink-soft); }
+.key-facts .busy-dot { margin-right: 0.25rem; }
+.key-facts .kf-good .ico { color: var(--good-ink); } .key-facts .kf-fair .ico { color: var(--fair-ink); } .key-facts .kf-poor .ico { color: var(--poor-ink); }
 .tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--rule); margin: 0.4rem 0 0.2rem; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .tabs [role="tab"] {
   border: 0; background: none; cursor: pointer; white-space: nowrap;
@@ -379,4 +390,45 @@ button, input { font: inherit; color: inherit; }
   .ticket::before, .ticket::after { left: calc(4.5rem - 9px); }
   .stub .big { font-size: 2.4rem; }
 }
+/* phones: the stub becomes a band across the top of the ticket so the body gets the full width */
+@media (max-width: 560px) {
+  .ticket { grid-template-columns: 1fr; }
+  .ticket::before, .ticket::after { display: none; }
+  .stub { flex-direction: row; align-items: baseline; gap: 0.4rem; padding: 0.55rem 1rem; border-radius: 6px 6px 0 0; background-size: 600px auto; }
+  .stub::after { top: auto; bottom: -1px; left: 8px; right: 8px; width: auto; height: 2px; background: repeating-linear-gradient(to right, var(--paper) 0 5px, transparent 5px 10px); }
+  .stub .big { font-size: 2rem; }
+  .stub .flag-text { margin: 0 0 0 auto; writing-mode: horizontal-tb; transform: none; }
+  .ticket-body { padding: 0.9rem 1rem 1.1rem; }
+  .ticket-body h2 { font-size: 1.7rem; flex-wrap: nowrap; }
+  .tabs { flex-wrap: wrap; overflow: visible; }
+  .specs { gap: 0.3rem 0.9rem; }
+}
+.key-facts b { white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ---------- icons, flags, logos, status badges ---------- */
+.ico { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.12em; }
+.panel > summary h2 { display: inline-flex; align-items: center; gap: 0.45rem; }
+.panel > summary h2 .ico { width: 1.1rem; height: 1.1rem; color: var(--blue); }
+.flag { width: 18px; height: 12px; flex: none; border-radius: 2px; box-shadow: 0 0 0 1px var(--rule); }
+/* resort site icons sit on a white tile so dark-mode doesn't swallow them */
+.logo { width: 22px; height: 22px; flex: none; padding: 2px; border-radius: 5px; background: #fff; box-shadow: 0 0 0 1px var(--rule); object-fit: contain; }
+.logo-none { visibility: hidden; }
+.badge { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.05rem 0.5rem; border-radius: 999px; font-size: 0.8rem; font-weight: 500; line-height: 1.5; }
+.badge .ico { width: 0.85rem; height: 0.85rem; }
+.badge-n { opacity: 0.85; font-weight: 400; }
+.b-good { background: var(--good-bg); color: var(--good-ink); }
+.b-fair { background: var(--fair-bg); color: var(--fair-ink); }
+.b-poor { background: var(--poor-bg); color: var(--poor-ink); }
+.verdict .badge { margin-right: 0.35rem; font-size: 0.9rem; }
+
+/* language switch */
+.lang-switch { display: inline-flex; border: 1px solid var(--night-soft); border-radius: 4px; overflow: hidden; }
+.lang-switch button { all: unset; cursor: pointer; padding: 0.2rem 0.5rem; font-size: 0.8rem; font-weight: 600; color: var(--night-soft); }
+.lang-switch button + button { border-left: 1px solid var(--night-soft); }
+.lang-switch button[aria-pressed="true"] { background: var(--night-ink); color: var(--night); }
+.lang-switch button:hover:not([aria-pressed="true"]) { color: var(--night-ink); }
+.lang-switch button:focus-visible { outline: 2px solid var(--red); outline-offset: -2px; }
+
+/* wide tables scroll inside the card on phones instead of stretching the page */
+.tbl-wrap { overflow-x: auto; }

@@ -20,7 +20,7 @@ SKI.FORECAST_DAYS = 16;
 SKI.carRate = c => (c.mode === "fuel" ? (c.fuelPrice * c.consumption) / 100 : c.perKm);
 SKI.carLabel = (c, friends) => {
   const d = friends.find(f => f.id === c.driver);
-  return c.name || (d?.name ? `${d.name}'s car` : "Car");
+  return c.name || (d?.name ? SKI.t("carOf", { name: d.name }) : SKI.t("car"));
 };
 
 function inSeason(r, month) {
@@ -96,19 +96,19 @@ SKI.crowdDay = function (r, date) {
   const dow = new Date(date + "T12:00:00Z").getUTCDay();
   const reasons = [];
   let level = 0;
-  const add = (lvl, label, source) => { reasons.push({ label, level: lvl, source }); level = Math.max(level, lvl); };
-  if (dow === 6) add(LEVEL.saturday, "Saturday");
-  if (dow === 0) add(LEVEL.sunday, "Sunday");
+  const add = (lvl, label, source, kind = "holiday") => { reasons.push({ label, level: lvl, source, kind }); level = Math.max(level, lvl); };
+  if (dow === 6) add(LEVEL.saturday, SKI.t("saturday"), null, "weekend");
+  if (dow === 0) add(LEVEL.sunday, SKI.t("sunday"), null, "weekend");
   for (const h of holidaysOn(date)) {
     const w = regionWeight(r, h);
     if (!w) continue;
     const relevant = (SKI.CATCHMENT[r.id] || []).map(([c]) => c).filter(c => (h.regions ? h.regions.includes(c) : c.slice(0, 2) === h.country));
     const where = h.regions ? relevant.map(c => SKI.REGION_NAMES[c] || c).join(", ") : SKI.REGION_NAMES[h.country] || h.country;
-    add(LEVEL[h.type] * w, `${h.name} (${where})`, h.source);
+    add(LEVEL[h.type] * w, `${SKI.hName(h)} (${where})`, h.source);
   }
   // a working day squeezed between a public holiday and the weekend: a "puente"
-  if (dow === 1 && isPublicFor(r, addDays(date, 1))) add(LEVEL.bridge, "Puente: Monday before a holiday");
-  if (dow === 5 && isPublicFor(r, addDays(date, -1))) add(LEVEL.bridge, "Puente: Friday after a holiday");
+  if (dow === 1 && isPublicFor(r, addDays(date, 1))) add(LEVEL.bridge, SKI.t("bridgeMon"));
+  if (dow === 5 && isPublicFor(r, addDays(date, -1))) add(LEVEL.bridge, SKI.t("bridgeFri"));
   // several reasons at once (a holiday weekend) is busier than either alone
   if (reasons.length > 1) level = Math.min(1, level + 0.1);
   return { date, level, reasons };
@@ -173,7 +173,7 @@ function carRoute(car, members, drive, legs, resortId) {
   const onboard = new Map(located.map(f => [f.id, fromStop[best.path.indexOf(SKI.originKey(f.place))]]));
   const rate = SKI.carRate(car);
   const cost = 2 * best.km * rate; // there and back on the same roads
-  const pickupOrder = best.path.map(k => located.filter(f => SKI.originKey(f.place) === k).map(f => f.name || "Friend").join(" + "));
+  const pickupOrder = best.path.map(k => located.filter(f => SKI.originKey(f.place) === k).map(f => f.name || SKI.t("someone")).join(" + "));
   return { driver, members: located, ready: true, hours: best.hours, km: best.km, rate, cost, perPerson: cost / located.length, onboard, pickupOrder };
 }
 
@@ -202,7 +202,7 @@ SKI.evaluate = function (state, data) {
     const drives = located.map(f => {
       const c = cars.find(x => x.members.includes(f));
       return {
-        name: f.name || "Friend", from: f.place.name, car: c?.label ?? "No car",
+        name: f.name || SKI.t("someone"), from: f.place.name, car: c?.label ?? "–",
         hours: c?.ready ? c.onboard.get(f.id) : null, fuel: c?.ready ? c.perPerson : null, driver: c?.driver === f,
       };
     });
@@ -256,7 +256,7 @@ SKI.evaluate = function (state, data) {
     // ---- crowds: real holiday dates, our estimate of how much they fill this resort ----
     const crowdDays = dates.map(d => SKI.crowdDay(r, d));
     const pressure = crowdDays.reduce((sum, d) => sum + d.level, 0);
-    const reasons = [...new Set(crowdDays.flatMap(d => d.reasons.map(x => x.label)))];
+    const reasons = [...new Set(crowdDays.flatMap(d => d.reasons.filter(x => x.kind !== "weekend").map(x => x.label)))];
 
     return {
       r, cars, drives, avgH, maxH, routesReady, cost, open, fresh, tripSnow, depth, rainDays, coverage, last60,
