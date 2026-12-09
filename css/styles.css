@@ -112,9 +112,8 @@ button, input { font: inherit; color: inherit; }
   body { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
   .layout { grid-template-columns: 330px minmax(380px, 1fr) minmax(500px, 1.15fr); min-height: 0; }
   .controls, .main, .ticket-col { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-  .main { display: flex; flex-direction: column; overflow: hidden; }
-  .map { flex: 0 0 38%; min-height: 220px; }
-  .ranking-col { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+  /* the map scrolls away with the ranking, so the list can use the whole column */
+  .map { height: 40vh; min-height: 240px; }
   .ticket-col { padding: 1.25rem 1.5rem 2rem 1rem; }
 }
 
@@ -352,6 +351,11 @@ button, input { font: inherit; color: inherit; }
   position: fixed; z-index: 2000; pointer-events: none; max-width: 240px;
   background: var(--ink); color: var(--paper); border-radius: 4px; padding: 0.4rem 0.55rem;
   font-size: 0.82rem; line-height: 1.35;
+}
+
+.map-hint {
+  position: absolute; z-index: 1000; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none;
+  background: var(--night); color: var(--night-ink); padding: 0.45rem 0.8rem; border-radius: 4px; font-size: 0.9rem;
 }
 
 /* map markers */

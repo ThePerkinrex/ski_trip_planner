@@ -323,7 +323,21 @@ var SKI = window.SKI = window.SKI || {};
   // ---------- map ----------
   let map, resortLayer, homeLayer;
   function initMap() {
-    map = L.map("map", { zoomControl: true, scrollWheelZoom: true }).setView([41.5, 0.5], 6);
+    // the map sits in a scrolling column: the wheel scrolls the page, Ctrl + wheel zooms the map
+    map = L.map("map", { zoomControl: true, scrollWheelZoom: false }).setView([41.5, 0.5], 6);
+    const el = $("#map"), hint = document.createElement("div");
+    hint.className = "map-hint"; hint.textContent = "Hold Ctrl and scroll to zoom the map"; hint.hidden = true;
+    el.append(hint);
+    let hideHint;
+    el.addEventListener("wheel", e => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        map.setZoomAround(map.mouseEventToContainerPoint(e), map.getZoom() + (e.deltaY < 0 ? 1 : -1));
+        hint.hidden = true;
+        return;
+      }
+      hint.hidden = false; clearTimeout(hideHint); hideHint = setTimeout(() => (hint.hidden = true), 1200);
+    }, { passive: false });
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 13, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(map);
