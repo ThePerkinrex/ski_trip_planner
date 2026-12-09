@@ -87,7 +87,8 @@ button, input { font: inherit; color: inherit; }
   display: flex; align-items: baseline; gap: 1.25rem; flex-wrap: wrap;
   padding: 0.9rem 1.5rem 0.8rem;
   color: var(--night-ink);
-  background: var(--night) url("../img/topo-range.svg") center 58% / cover no-repeat;
+  /* fixed scale so the lines don't rescale as the window or header height changes; grows only past 1800px */
+  background: var(--night) url("../img/topo-range.svg") center 58% / max(100%, 1800px) auto no-repeat;
   border-bottom: 3px solid var(--red);
 }
 .wordmark { font-size: 2rem; font-weight: 700; line-height: 1; }
@@ -117,7 +118,9 @@ button, input { font: inherit; color: inherit; }
 .layout { display: grid; grid-template-columns: 330px minmax(0, 1fr); }
 .controls {
   border-right: 1px solid var(--rule); padding: 0.25rem 0 2rem;
-  background: var(--paper) var(--topo-rail) center top / cover no-repeat;
+  /* pinned to the column's width and tiled downwards (the tile is seamless); "local" makes it scroll with
+     the content, so opening or closing a section never rescales or shifts it */
+  background: var(--paper) var(--topo-rail) center top / 100% auto repeat-y local;
 }
 .panel { padding: 0.85rem 1.25rem; border-bottom: 1px solid var(--rule); }
 /* a halo in the rail's own colour keeps contour lines from ever touching the letters */
@@ -460,7 +463,7 @@ button, input { font: inherit; color: inherit; }
             mask: radial-gradient(circle 9px at 0 var(--stub-h), #0000 97%, #000) left / 51% 100% no-repeat,
                   radial-gradient(circle 9px at 100% var(--stub-h), #0000 97%, #000) right / 51% 100% no-repeat;
   }
-  .stub { height: var(--stub-h); box-sizing: border-box; flex-direction: row; align-items: center; gap: 0.4rem; padding: 0 1.2rem; border-radius: 6px 6px 0 0; background-size: 600px auto; }
+  .stub { height: var(--stub-h); box-sizing: border-box; flex-direction: row; align-items: center; gap: 0.4rem; padding: 0 1.2rem; border-radius: 6px 6px 0 0; background-size: max(100%, 600px) auto; }
   .stub::after { top: auto; bottom: -1px; left: 14px; right: 14px; width: auto; height: 2px; background: repeating-linear-gradient(to right, var(--paper) 0 5px, transparent 5px 10px); }
   .stub .big { font-size: 2rem; }
   .stub .flag-text { margin: 0 0 0 auto; writing-mode: horizontal-tb; transform: none; }

@@ -17,8 +17,10 @@ const OUT = path.join(__dirname, "..", "img");
 const VIEWS = [
   // a wide strip along the whole range, for the masthead
   { file: "topo-range.svg", z: 9, west: -2.0, east: 3.4, south: 42.2, north: 43.2, step: 4, interval: 250, index: 1000, opacity: 0.07 },
+  // tile: stack the map on its own mirror image so it repeats downwards with no seam
+  // (each join meets the same row of the map, so every contour line continues across it).
   // a tall crop over Aneto, Posets and the Aran valley, for the settings rail and the ticket stub
-  { file: "topo-aneto.svg", z: 10, west: 0.2, east: 0.9, south: 42.3, north: 42.95, step: 2, interval: 200, index: 1000, opacity: 0.05, ink: 0.06 },
+  { file: "topo-aneto.svg", z: 10, west: 0.2, east: 0.9, south: 42.3, north: 42.95, step: 2, interval: 200, index: 1000, opacity: 0.05, ink: 0.06, tile: true },
 ];
 
 const lon2x = (lon, z) => ((lon + 180) / 360) * 2 ** z;
@@ -180,11 +182,13 @@ async function build(v) {
   }
   const sw = (v.step >= 4 ? 0.35 : 0.5);
   const write = (file, colour, opacity) => {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">` +
+  const H2 = v.tile ? H * 2 : H;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${W} ${H2}" preserveAspectRatio="xMidYMid slice">` +
     `<!-- Contours every ${v.interval} m, ${v.west}..${v.east}E ${v.south}..${v.north}N. Elevation: AWS Terrain Tiles (Mapzen, SRTM, EU-DEM). -->` +
-    `<g fill="none" stroke="${colour}" stroke-linejoin="round" stroke-linecap="round">` +
+    `<g id="c" fill="none" stroke="${colour}" stroke-linejoin="round" stroke-linecap="round">` +
     `<path stroke-opacity="${opacity}" stroke-width="${sw}" d="${minor}"/>` +
-    `<path stroke-opacity="${(opacity * 1.8).toFixed(3)}" stroke-width="${sw * 1.6}" d="${major}"/></g></svg>`;
+    `<path stroke-opacity="${(opacity * 1.8).toFixed(3)}" stroke-width="${sw * 1.6}" d="${major}"/></g>` +
+    (v.tile ? `<use href="#c" xlink:href="#c" transform="translate(0 ${H2}) scale(1 -1)"/>` : "") + `</svg>`;
   fs.writeFileSync(path.join(OUT, file), svg);
   console.log(`${file}: ${W}x${H} grid, highest ${Math.round(max)} m, ${count} lines, ${(svg.length / 1024).toFixed(0)} KB`);
   };
