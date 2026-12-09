@@ -556,20 +556,23 @@ var SKI = window.SKI = window.SKI || {};
     const sl = r.slopes;
     if (!sl) return "";
     const total = sl.easy + sl.intermediate + sl.difficult;
-    const seg = (k, cls) => sl[k] > 0 ? `<span class="seg-${cls}" style="flex:${sl[k]}" data-tip="${esc(`${sl[k]} km ${k}`)}"></span>` : "";
+    const split = sl.green != null;
+    const pct = v => Math.round((100 * v) / total);
+    const levels = split
+      ? [["green", sl.green, "Green"], ["blue", sl.blue, "Blue"], ["red", sl.intermediate, "Red"], ["black", sl.difficult, "Black"]]
+      : [["easy", sl.easy, "Easy (green and blue)"], ["red", sl.intermediate, "Red"], ["black", sl.difficult, "Black"]];
+    const bar = levels.filter(([, v]) => v > 0).map(([k, v, label]) => `<span class="seg-${k}" style="flex:${v}" data-tip="${esc(`${label}: ${v} km`)}"></span>`).join("");
+    const legend = levels.map(([k, v, label]) => `<span><i class="sw sw-${k}"></i>${label} ${v} km (${pct(v)}%)</span>`).join("");
+    const cols = split ? ["green", "blue", "intermediate", "difficult"] : ["easy", "intermediate", "difficult"];
+    const heads = split ? ["Green", "Blue", "Red", "Black"] : ["Green + blue", "Red", "Black"];
     const byArea = r.factParts && r.factParts.length > 1
-      ? `<details><summary>By area</summary><table class="tbl"><thead><tr><th>Area</th><th class="num">Easy</th><th class="num">Intermediate</th><th class="num">Difficult</th></tr></thead><tbody>${r.factParts.map(p => `<tr><td><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a></td><td class="num">${p.easy} km</td><td class="num">${p.intermediate} km</td><td class="num">${p.difficult} km</td></tr>`).join("")}</tbody></table></details>` : "";
-    return `<div class="slopes" role="img" aria-label="${sl.easy} km easy, ${sl.intermediate} km intermediate, ${sl.difficult} km difficult">
-        <div class="slope-bar">${seg("easy", "easy")}${seg("intermediate", "mid")}${seg("difficult", "hard")}</div>
-        <div class="slope-legend">
-          <span><i class="sw sw-green"></i><i class="sw sw-easy"></i>Easy ${sl.easy} km (${Math.round(100 * sl.easy / total)}%)</span>
-          <span><i class="sw sw-mid"></i>Intermediate ${sl.intermediate} km (${Math.round(100 * sl.intermediate / total)}%)</span>
-          <span><i class="sw sw-hard"></i>Difficult ${sl.difficult} km (${Math.round(100 * sl.difficult / total)}%)</span>
-          ${sl.routes ? `<span>Plus ${sl.routes} km of ski routes (ungroomed, marked)</span>` : ""}
-        </div>
+      ? `<details><summary>By area</summary><table class="tbl"><thead><tr><th>Area</th>${heads.map(h => `<th class="num">${h}</th>`).join("")}</tr></thead><tbody>${r.factParts.map(p => `<tr><td><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a></td>${cols.map(c => `<td class="num">${p[c]} km</td>`).join("")}</tr>`).join("")}</tbody></table></details>` : "";
+    return `<div class="slopes" role="img" aria-label="${esc(levels.map(([, v, label]) => `${label} ${v} km`).join(", "))}">
+        <div class="slope-bar">${bar}</div>
+        <div class="slope-legend">${legend}${sl.routes ? `<span>Plus ${sl.routes} km of ski routes (marked, not groomed)</span>` : ""}</div>
       </div>
       ${byArea}
-      <p class="source">Slopes, lifts and altitudes from <a href="${esc(r.factParts?.[0]?.url || "https://www.skiresort.com")}" target="_blank" rel="noopener">Skiresort.info</a>. Spain, Andorra and France mark slopes green, blue, red and black. Skiresort.info groups them into easy, intermediate and difficult to compare resorts worldwide, normally green and blue as easy, red as intermediate and black as difficult. It doesn't publish its exact mapping. In Austria, Switzerland and Italy there are no green runs, so their blue covers both.</p>`;
+      <p class="source">Km, lifts and altitudes come from <a href="${esc(r.factParts?.[0]?.url || "https://www.skiresort.com")}" target="_blank" rel="noopener">Skiresort.info</a>, which only says "easy" for green and blue together. ${split ? `We split that into green and blue using the ratio of the runs mapped in <a href="https://openskimap.org" target="_blank" rel="noopener">OpenStreetMap</a> (via OpenSkiMap), so the green/blue split is approximate and only as complete as the map.` : ""} Red and black are Skiresort.info's intermediate and difficult. In Austria, Switzerland and Italy there are no green runs, so their blue covers both.</p>`;
   }
 
   // ---------- crowds ----------

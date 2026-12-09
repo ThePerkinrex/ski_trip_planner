@@ -17,7 +17,8 @@ It ranks resorts in Spain, Andorra, the French Pyrenees and (optionally) the Alp
   cheapest one, or the one you pick, instead of our estimate.
 - **Snow certainty**: how many of the last 10 winters had good natural snow on your exact dates (Open-Meteo
   archive), plus credit for snowmaking. This matters in Spain, where winters vary a lot.
-- **Size and quality**: km of slopes (split into easy, intermediate and difficult, from Skiresort.info) plus a rating. The rating is Skiresort.info's score (one worldwide 5-star
+- **Size and quality**: km of slopes by colour plus a rating. Totals and red/black km come from Skiresort.info. Its
+  "easy" km are split into green and blue using the ratio of runs mapped in OpenStreetMap (via OpenSkiMap). The rating is Skiresort.info's score (one worldwide 5-star
   scale with the same criteria for every resort), blended with our own: 80/20 when Skiresort.info tested the
   resort on site, 60/40 when its score is computed from facts only.
 - **Quiet days**: weekends, puentes, and the official public and school holidays of the regions that fill each
@@ -53,6 +54,7 @@ their planner loads your setup.
 | Snow and weather | Open-Meteo forecast API at mid-mountain elevation | 3 hours |
 | Past 10 winters | Open-Meteo archive (ERA5), prebuilt into `js/history-data.js` by `node scripts/build-history.js` | rebuild once a year |
 | Slopes by difficulty, lifts, altitude | Skiresort.info (`SKI.FACTS` in `js/data.js`) | n/a |
+| Green vs blue split | OpenStreetMap run tags via OpenSkiMap.org, prebuilt into `js/slopes-data.js` by `node scripts/build-slopes.js` | rebuild each season |
 | Public and school holidays | OpenHolidays API (Spain, Andorra and France public holidays; French and Andorran school holidays), the BOE for Spain's 2027 public holidays, and each Spanish region's school calendar. Prebuilt into `js/holidays-data.js` by `node scripts/build-holidays.js 2026` | rebuild each season |
 | Resort notes, prices | `js/data.js`, hand-curated | n/a |
 
@@ -64,8 +66,8 @@ their planner loads your setup.
 - Spanish school holidays aren't in any API. The 2026/27 dates in `scripts/build-holidays.js` come from regional
   calendars and press summaries; each has its source. Asturias and Cantabria are missing, and País Vasco schools
   set their own dates around a minimum range. Update them each season.
-- Skiresort.info sorts slopes into easy, intermediate and difficult. In Spain, Andorra and France that normally
-  means green and blue, red, and black. Skiresort.info doesn't publish its exact mapping.
+- Skiresort.info sorts slopes into easy, intermediate and difficult (green + blue, red, black here). The green/blue
+  split uses OpenStreetMap's ratio for each area, so it's approximate and only as good as the map.
 - The model's snow depth doesn't know about snowmaking, so treat it as a natural-snow indicator.
 - The OSRM and Nominatim public servers are for light use. That's fine for a group of friends; don't
   point heavy traffic at them.
@@ -78,8 +80,10 @@ css/styles.css    styles (light and dark)
 js/data.js        resorts, slopes, ratings, lift prices with sources, snowmaking, holiday catchments, advice text
 js/history-data.js  generated: daily snowfall for the last 10 winters
 js/holidays-data.js generated: public and school holidays for the season
+js/slopes-data.js   generated: run km by colour from OpenStreetMap, for the green/blue split
 scripts/build-history.js  rebuilds history-data.js (slow on purpose, to respect API limits)
 scripts/build-holidays.js rebuilds holidays-data.js
+scripts/build-slopes.js   rebuilds slopes-data.js
 js/services.js    OSRM routing, Nominatim search, Open-Meteo forecast and caching
 js/scoring.js     component scores and the 0–100 match
 js/advisor.js     written recommendations

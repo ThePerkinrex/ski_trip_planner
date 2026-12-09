@@ -368,9 +368,19 @@ SKI.FACTS = {
 SKI.RESORTS.forEach(r => {
   const parts = SKI.FACTS[r.id];
   if (!parts) return;
+  // split each part's easy km into green and blue using OpenStreetMap's ratio (js/slopes-data.js)
+  parts.forEach(p => {
+    const osm = SKI.OSM_SLOPES?.[r.id]?.[p.name];
+    if (osm && osm.green + osm.blue > 0) {
+      p.green = Math.round((p.easy * osm.green) / (osm.green + osm.blue) * 10) / 10;
+      p.blue = Math.round((p.easy - p.green) * 10) / 10;
+      p.osm = osm;
+    }
+  });
   const sum = k => Math.round(parts.reduce((s, p) => s + (p[k] || 0), 0) * 10) / 10;
   r.km = sum("km"); r.lifts = sum("lifts");
   r.slopes = { easy: sum("easy"), intermediate: sum("intermediate"), difficult: sum("difficult"), routes: sum("routes") };
+  if (parts.every(p => p.green != null)) { r.slopes.green = sum("green"); r.slopes.blue = sum("blue"); }
   r.elevation = [Math.min(...parts.map(p => p.elevation[0])), Math.max(...parts.map(p => p.elevation[1]))];
   r.factParts = parts;
 });

@@ -79,6 +79,7 @@ button, input { font: inherit; color: inherit; }
 .panel { padding: 1rem 1.25rem; border-bottom: 1px solid var(--rule); }
 .panel h2 { font-size: 1.3rem; margin-bottom: 0.6rem; }
 
+[hidden] { display: none !important; }
 .field { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.875rem; color: var(--ink-soft); margin-bottom: 0.6rem; }
 .field input, .friend input {
   border: 1px solid var(--rule); border-radius: 3px; padding: 0.4rem 0.5rem;
@@ -154,11 +155,12 @@ button, input { font: inherit; color: inherit; }
 /* slopes by difficulty */
 .slopes { margin: 0 0 0.4rem; }
 .slope-bar { display: flex; gap: 2px; height: 10px; border-radius: 0 4px 4px 0; overflow: hidden; max-width: 420px; }
-.seg-easy { background: var(--piste-blue); } .seg-mid { background: var(--piste-red); } .seg-hard { background: var(--piste-black); outline: 1px solid var(--rule); }
+.seg-green { background: var(--piste-green); } .seg-blue, .seg-easy { background: var(--piste-blue); }
+.seg-red { background: var(--piste-red); } .seg-black { background: var(--piste-black); outline: 1px solid var(--rule); }
 .slope-legend { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; font-size: 0.84rem; margin-top: 0.35rem; }
-.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 2px; vertical-align: -1px; }
-.sw-green { background: var(--piste-green); } .sw-easy { background: var(--piste-blue); margin-right: 0.35rem; }
-.sw-mid { background: var(--piste-red); margin-right: 0.35rem; } .sw-hard { background: var(--piste-black); margin-right: 0.35rem; outline: 1px solid var(--rule); }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 0.35rem; vertical-align: -1px; }
+.sw-green { background: var(--piste-green); } .sw-blue, .sw-easy { background: var(--piste-blue); }
+.sw-red { background: var(--piste-red); } .sw-black { background: var(--piste-black); outline: 1px solid var(--rule); }
 
 /* where to stay */
 .offers { display: grid; gap: 0.5rem; margin-bottom: 0.6rem; }
