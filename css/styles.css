@@ -292,11 +292,19 @@ button, input { font: inherit; color: inherit; }
 .empty { color: var(--ink-soft); padding: 0.75rem 0; }
 
 /* ---------- the ticket ---------- */
+/* The notches are real holes (a mask), so the shadow must come from a wrapper's drop-shadow,
+   which follows the notched outline; a box-shadow would be masked away or show around the holes. */
+.ticket-wrap { filter: drop-shadow(0 1px 0 var(--rule)) drop-shadow(0 8px 14px rgba(19, 35, 58, 0.12)); }
 .ticket {
-  position: relative; /* anchors the punched notches */
-  display: grid; grid-template-columns: 6.5rem 1fr;
+  --stub-w: 6.5rem;
+  position: relative;
+  display: grid; grid-template-columns: var(--stub-w) 1fr;
   background: var(--paper); border-radius: 6px;
-  box-shadow: 0 1px 0 var(--rule), 0 10px 30px rgba(19, 35, 58, 0.12);
+  /* punched notches where the perforation meets the top and bottom edges */
+  -webkit-mask: radial-gradient(circle 9px at var(--stub-w) 0, #0000 97%, #000) top / 100% 51% no-repeat,
+                radial-gradient(circle 9px at var(--stub-w) 100%, #0000 97%, #000) bottom / 100% 51% no-repeat;
+          mask: radial-gradient(circle 9px at var(--stub-w) 0, #0000 97%, #000) top / 100% 51% no-repeat,
+                radial-gradient(circle 9px at var(--stub-w) 100%, #0000 97%, #000) bottom / 100% 51% no-repeat;
 }
 .ticket:empty { display: none; }
 .stub {
@@ -304,17 +312,11 @@ button, input { font: inherit; color: inherit; }
   padding: 1rem 0.5rem; text-align: center; position: relative;
   display: flex; flex-direction: column; align-items: center; gap: 0.2rem;
 }
-/* perforation + punched notches between stub and body */
+/* perforation between stub and body */
 .stub::after {
   content: ""; position: absolute; top: 8px; bottom: 8px; right: -1px; width: 2px;
   background: repeating-linear-gradient(to bottom, var(--paper) 0 5px, transparent 5px 10px);
 }
-.ticket::before, .ticket::after {
-  content: ""; position: absolute; left: calc(6.5rem - 9px); width: 18px; height: 18px; border-radius: 50%;
-  background: var(--ground); z-index: 1;
-}
-.ticket::before { top: -9px; }
-.ticket::after { bottom: -9px; }
 .stub .big { font-family: var(--display); font-size: 3.4rem; font-weight: 700; line-height: 0.9; }
 .stub .of { font-size: 0.8rem; opacity: 0.75; }
 .stub .flag-text { margin-top: auto; font-family: var(--display); font-size: 1.05rem; font-weight: 600; writing-mode: vertical-rl; transform: rotate(180deg); opacity: 0.85; }
@@ -413,14 +415,13 @@ button, input { font: inherit; color: inherit; }
   .masthead { padding: 0.8rem 1rem; }
   .masthead-actions { margin-left: 0; }
   .ranking-col, .ticket-col { padding: 1rem; }
-  .ticket { grid-template-columns: 4.5rem 1fr; }
-  .ticket::before, .ticket::after { left: calc(4.5rem - 9px); }
+  .ticket { --stub-w: 4.5rem; }
   .stub .big { font-size: 2.4rem; }
 }
 /* phones: the stub becomes a band across the top of the ticket so the body gets the full width */
 @media (max-width: 560px) {
   .ticket { grid-template-columns: 1fr; }
-  .ticket::before, .ticket::after { display: none; }
+  .ticket { -webkit-mask: none; mask: none; }
   .stub { flex-direction: row; align-items: baseline; gap: 0.4rem; padding: 0.55rem 1rem; border-radius: 6px 6px 0 0; background-size: 600px auto; }
   .stub::after { top: auto; bottom: -1px; left: 8px; right: 8px; width: auto; height: 2px; background: repeating-linear-gradient(to right, var(--paper) 0 5px, transparent 5px 10px); }
   .stub .big { font-size: 2rem; }
