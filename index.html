@@ -22,37 +22,30 @@
 
   <div class="layout">
     <aside class="controls" aria-label="Trip settings">
-      <section class="panel">
-        <h2>Who's going</h2>
+      <details class="panel" data-panel="who" open>
+        <summary><h2>Who's going</h2><span class="sum" id="sumWho"></span></summary>
         <ul class="friends" id="friends"></ul>
         <button class="btn btn-quiet" id="addFriend" type="button">Add a friend</button>
         <datalist id="quickCities"></datalist>
-      </section>
-
-      <section class="panel">
-        <h2>Cars</h2>
+        <h3 class="sub-head">Cars</h3>
         <div id="cars" class="cars"></div>
         <button class="btn btn-quiet" id="addCar" type="button">Add a car</button>
-      </section>
+      </details>
 
-      <section class="panel">
-        <h2>When</h2>
+      <details class="panel" data-panel="when" open>
+        <summary><h2>When</h2><span class="sum" id="sumWhen"></span></summary>
         <div class="field-row">
           <label class="field">First ski day<input type="date" id="start"></label>
           <label class="field">Ski days<input type="number" id="days" min="1" max="10"></label>
         </div>
         <p class="hint" id="forecastHint"></p>
-        <div class="busy-cal" id="busyCal"></div>
-      </section>
+        <p class="hint">Each resort's card has a busy-days calendar under "Dates & crowds". Click a day there to move your trip.</p>
+      </details>
 
-      <section class="panel">
-        <h2>What matters most</h2>
+      <details class="panel" data-panel="prefs" open>
+        <summary><h2>What matters most</h2><span class="sum" id="sumPrefs"></span></summary>
         <div id="weights" class="weights"></div>
-      </section>
-
-      <section class="panel">
-        <h2>Limits</h2>
-        <label class="field">Longest drive for any car, hours<input type="number" id="maxDrive" min="1" max="20" step="0.5"></label>
+        <label class="field limit">Longest drive for any car, hours<input type="number" id="maxDrive" min="1" max="20" step="0.5"></label>
         <fieldset class="regions">
           <legend>Regions</legend>
           <label><input type="checkbox" value="ES"> Spain</label>
@@ -60,31 +53,30 @@
           <label><input type="checkbox" value="FR"> French Pyrenees</label>
           <label><input type="checkbox" value="alps"> Alps</label>
         </fieldset>
-      </section>
+      </details>
 
-      <details class="panel guide">
-        <summary>How to read this, and some advice</summary>
+      <details class="panel guide" data-panel="guide">
+        <summary><h2>How to read this, and some advice</h2></summary>
         <div id="guide"></div>
       </details>
     </aside>
 
-    <main class="main">
+    <main class="main" aria-label="Resorts">
       <div id="map" class="map" aria-label="Map of ski resorts and friends' home towns"></div>
-      <div class="results">
-        <section class="ranking-col" aria-labelledby="rankHead">
-          <div class="advisor" id="advisor" aria-live="polite"></div>
-          <h2 id="rankHead" class="section-head">Ranking for your group</h2>
-          <ol class="ranking" id="ranking"></ol>
-          <details class="out-of-range" id="outOfRange" hidden>
-            <summary></summary>
-            <ol class="ranking ranking-muted"></ol>
-          </details>
-        </section>
-        <section class="ticket-col" aria-label="Selected resort">
-          <article class="ticket" id="ticket"></article>
-        </section>
-      </div>
+      <section class="ranking-col" aria-labelledby="rankHead">
+        <div class="advisor" id="advisor" aria-live="polite"></div>
+        <h2 id="rankHead" class="section-head">Ranking for your group</h2>
+        <ol class="ranking" id="ranking"></ol>
+        <details class="out-of-range" id="outOfRange" hidden>
+          <summary></summary>
+          <ol class="ranking ranking-muted"></ol>
+        </details>
+      </section>
     </main>
+
+    <section class="ticket-col" aria-label="Selected resort">
+      <article class="ticket" id="ticket"></article>
+    </section>
   </div>
 
   <div class="tooltip" id="tooltip" role="tooltip" hidden></div>

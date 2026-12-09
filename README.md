@@ -26,8 +26,16 @@ It ranks resorts in Spain, Andorra, the French Pyrenees and (optionally) the Alp
   estimate. A busy-days calendar under "When" lets you pick a quieter start.
 
 Weight each factor with the sliders. The **Our read** panel gives written recommendations: the top pick
-and why, near-ties, powder alerts, rain warnings, the fairest drive and the budget pick. Each resort's
-card ("the ticket") shows the score breakdown, a snowfall chart, a drive table per friend and costs.
+and why, near-ties, powder alerts, rain warnings, the fairest drive and the budget pick.
+
+On a wide screen the page has three columns that scroll on their own: settings (folding sections that
+show a one-line summary when closed), the map and ranking, and the selected resort's card ("the ticket").
+The card has tabs: Overview (slopes, notes, score breakdown), Snow (past winters and forecast),
+Dates & crowds (a busy-days calendar; click a day to move the trip) and Trip & cost (cost, places to
+stay, drives). Narrower screens stack the columns.
+
+The faint contour lines on dark surfaces are the real Pyrenees (the whole range in the header, the
+Aneto–Posets massif in the settings rail and on the ticket stub), drawn from open elevation data.
 
 ## Run it
 
@@ -54,6 +62,7 @@ their planner loads your setup.
 | Snow and weather | Open-Meteo forecast API at mid-mountain elevation | 3 hours |
 | Past 10 winters | Open-Meteo archive (ERA5), prebuilt into `js/history-data.js` by `node scripts/build-history.js` | rebuild once a year |
 | Slopes by difficulty, lifts, altitude | Skiresort.info (`SKI.FACTS` in `js/data.js`) | n/a |
+| Contour backgrounds | AWS Terrain Tiles (Mapzen; SRTM, EU-DEM), traced into `img/*.svg` by `node scripts/build-topo.js` | static |
 | Green vs blue split | OpenStreetMap run tags via OpenSkiMap.org, prebuilt into `js/slopes-data.js` by `node scripts/build-slopes.js` | rebuild each season |
 | Public and school holidays | OpenHolidays API (Spain, Andorra and France public holidays; French and Andorran school holidays), the BOE for Spain's 2027 public holidays, and each Spanish region's school calendar. Prebuilt into `js/holidays-data.js` by `node scripts/build-holidays.js 2026` | rebuild each season |
 | Resort notes, prices | `js/data.js`, hand-curated | n/a |
@@ -84,6 +93,7 @@ js/slopes-data.js   generated: run km by colour from OpenStreetMap, for the gree
 scripts/build-history.js  rebuilds history-data.js (slow on purpose, to respect API limits)
 scripts/build-holidays.js rebuilds holidays-data.js
 scripts/build-slopes.js   rebuilds slopes-data.js
+scripts/build-topo.js     rebuilds the contour backgrounds in img/
 js/services.js    OSRM routing, Nominatim search, Open-Meteo forecast and caching
 js/scoring.js     component scores and the 0–100 match
 js/advisor.js     written recommendations

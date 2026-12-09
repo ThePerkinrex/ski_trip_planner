@@ -71,7 +71,7 @@ var SKI = window.SKI = window.SKI || {};
   const save = () => localStorage.setItem("ski:state", JSON.stringify(state));
 
   const data = { drive: null, legs: null, forecast: null, history: null };
-  let selectedId = null, rows = [];
+  let selectedId = null, rows = [], cardTab = "overview";
   const status = { routes: "idle", forecast: "idle", history: "idle" };
 
   // ---------- network ----------
@@ -505,50 +505,83 @@ var SKI = window.SKI = window.SKI || {};
       ? `<p class="beyond">Your trip starts ${SKI.daysBetween(meta.forecastEnd, state.start)} days after the forecast ends, so this chart can't show your dates yet. It shows the latest forecast and recent snow, which is building the base you'll ski on. Live forecasts reach your first day on ${SKI.longDate(meta.forecastFrom)}.</p>`
       : "";
 
-    t.innerHTML = `
-      <div class="stub"><span class="big">${x.score}</span><span class="of">of 100</span><span class="flag">${REGION_NAMES[SKI.regionGroup(r)]}</span></div>
-      <div class="ticket-body">
-        <h2>${esc(r.name)}</h2>
-        <p class="where">${esc(r.area)}</p>
-        <ul class="specs">
-          <li><b>${r.km}</b>km of slopes</li><li><b>${r.lifts}</b>lifts</li>
-          <li><b>${(r.elevation || [r.base, r.top]).join("–")}</b>m</li><li><b>${r.rating.toFixed(1)}</b>of 5, rating</li>
-        </ul>
+    const tabs = {
+      overview: ["Overview", () => `
         ${slopesBlock(r)}
-        <p class="source">${r.external
-          ? `Rating blends Skiresort.info (${r.external.parts
-              ? `rated by area and weighted by km of pistes: ${r.external.parts.map(p => `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a> ${p.stars} (${p.km} km, ${p.kind === "test" ? "on-site test" : "facts only"})`).join(", ")}, so ${r.external.stars.toFixed(2)}`
-              : `<a href="${esc(r.external.url)}" target="_blank" rel="noopener">${r.external.stars}</a> of 5, ${r.external.kind === "test" ? "from an on-site test" : "from facts only, no on-site test"}`}; same scale for every resort worldwide) with our own ${r.quality}, weighted ${Math.round(r.external.weight * 100)} to ${Math.round((1 - r.external.weight) * 100)}.${r.external.note ? " " + esc(r.external.note) : ""}`
-          : `Our own rating; Skiresort.info has no score for this resort.`}</p>
         <p class="notes">${esc(r.notes)}</p>
         ${warn.map(w => `<p class="warn-line">${esc(w)}</p>`).join("")}
-
         <h3>Why it scores ${x.score}</h3>
         <div class="parts">${parts}</div>
-
+        <p class="source">${ratingSource(r)}</p>`],
+      snow: ["Snow", () => `
         <h3>How reliable is the snow on these dates?</h3>
         ${pastWintersChart(x)}
-
         <h3>${meta.beyondForecast ? "Latest forecast" : "Snow around your dates"}</h3>
         ${forecastIntro}
-        ${forecastChart(x)}
-
-        <h3>How busy will it be?</h3>
-        ${busyBlock(x)}
-
-        <h3>Getting there</h3>
-        ${x.cars.length ? `<table class="tbl"><thead><tr><th>Car</th><th>Route</th><th class="num">At the wheel</th><th class="num">One way</th><th class="num">Car cost, return</th></tr></thead><tbody>${carRows}</tbody></table>
-        <table class="tbl tbl-gap"><thead><tr><th>Who</th><th>Car</th><th class="num">Time in car</th><th class="num">Their share</th></tr></thead><tbody>${personRows}</tbody></table>
-        <p class="source">Every leg is routed by OSRM on OpenStreetMap roads, from the driver's home through each pickup in the fastest order. Times assume no traffic and clear roads.${r.routeLat ? " Routes end at the train station in Queralbs." : ""}</p>` : `<p class="source">Add home towns to see real drive times.</p>`}
-
-        <h3>Where to stay</h3>
-        ${offersBlock(x)}
-
+        ${forecastChart(x)}`],
+      crowds: ["Dates & crowds", () => `
+        <h3>Busy days around your trip</h3>
+        ${calendarHtml(x)}
+        <h3>Your days</h3>
+        ${busyBlock(x)}`],
+      trip: ["Trip & cost", () => `
         <h3>Cost per person</h3>
         ${costTable(x)}
         <p class="source ${r.price.verified ? "" : "price-flag"}">${r.price.verified ? `Official ${esc(r.price.season)} price.` : r.pass == null ? "No published price found." : `Not confirmed by the resort: ${esc(r.price.season)} figure from another source.`} ${esc(r.price.note || "")} <a href="${esc(r.price.src)}" target="_blank" rel="noopener">Price source</a>. Tolls aren't included.</p>
+        <h3>Where to stay</h3>
+        ${offersBlock(x)}
+        <h3>Getting there</h3>
+        ${x.cars.length ? `<table class="tbl"><thead><tr><th>Car</th><th>Route</th><th class="num">At the wheel</th><th class="num">One way</th><th class="num">Car cost, return</th></tr></thead><tbody>${carRows}</tbody></table>
+        <table class="tbl tbl-gap"><thead><tr><th>Who</th><th>Car</th><th class="num">Time in car</th><th class="num">Their share</th></tr></thead><tbody>${personRows}</tbody></table>
+        <p class="source">Every leg is routed by OSRM on OpenStreetMap roads, from the driver's home through each pickup in the fastest order. Times assume no traffic and clear roads.${r.routeLat ? " Routes end at the train station in Queralbs." : ""}</p>` : `<p class="source">Add home towns to see real drive times.</p>`}`],
+    };
+    if (!tabs[cardTab]) cardTab = "overview";
+    const keyFacts = [
+      `<li><b>${eur(x.cost.total)}</b>per person</li>`,
+      `<li><b>${x.past ? `${x.past.good}/${x.past.n}` : "–"}</b>winters with good snow</li>`,
+      `<li><b>${x.routesReady ? fmtH(x.maxH) : "–"}</b>longest drive</li>`,
+      `<li><b>${busyWord(Math.max(...x.crowdDays.map(d => d.level)))}</b>busiest day</li>`,
+    ].join("");
+
+    t.innerHTML = `
+      <div class="stub"><span class="big">${x.score}</span><span class="of">of 100</span><span class="flag">${REGION_NAMES[SKI.regionGroup(r)]}</span></div>
+      <div class="ticket-body">
+        <header class="ticket-head">
+          <h2>${esc(r.name)}</h2>
+          <p class="where">${esc(r.area)}</p>
+          <ul class="specs">
+            <li><b>${r.km}</b>km of slopes</li><li><b>${r.lifts}</b>lifts</li>
+            <li><b>${(r.elevation || [r.base, r.top]).join("–")}</b>m</li><li><b>${r.rating.toFixed(1)}</b>of 5, rating</li>
+          </ul>
+          <ul class="specs key-facts">${keyFacts}</ul>
+          <div class="tabs" role="tablist" aria-label="About ${esc(r.name)}">
+            ${Object.entries(tabs).map(([k, [label]]) => `<button type="button" role="tab" id="tab-${k}" aria-controls="tabpanel" aria-selected="${k === cardTab}" tabindex="${k === cardTab ? 0 : -1}" data-tab="${k}">${label}</button>`).join("")}
+          </div>
+        </header>
+        <div class="tabpanel" id="tabpanel" role="tabpanel" aria-labelledby="tab-${cardTab}">${tabs[cardTab][1]()}</div>
       </div>`;
+    const tabButtons = [...t.querySelectorAll('[role="tab"]')];
+    tabButtons.forEach((btn, i) => {
+      btn.addEventListener("click", () => { cardTab = btn.dataset.tab; renderTicket(); $(`#tab-${cardTab}`).focus(); $(".ticket-col").scrollTop = 0; });
+      btn.addEventListener("keydown", e => {
+        const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        tabButtons[(i + step + tabButtons.length) % tabButtons.length].click();
+      });
+    });
+    t.querySelectorAll(".cal .day").forEach(b => b.addEventListener("click", () => {
+      state.start = b.dataset.date; save(); renderDates(); render();
+    }));
     bindOffers(x);
+  }
+
+  function ratingSource(r) {
+    return r.external
+      ? `Rating blends Skiresort.info (${r.external.parts
+          ? `rated by area and weighted by km of pistes: ${r.external.parts.map(p => `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a> ${p.stars} (${p.km} km, ${p.kind === "test" ? "on-site test" : "facts only"})`).join(", ")}, so ${r.external.stars.toFixed(2)}`
+          : `<a href="${esc(r.external.url)}" target="_blank" rel="noopener">${r.external.stars}</a> of 5, ${r.external.kind === "test" ? "from an on-site test" : "from facts only, no on-site test"}`}; same scale for every resort worldwide) with our own ${r.quality}, weighted ${Math.round(r.external.weight * 100)} to ${Math.round((1 - r.external.weight) * 100)}.${r.external.note ? " " + esc(r.external.note) : ""}`
+      : `Our own rating; Skiresort.info has no score for this resort.`;
   }
 
   // ---------- slopes by difficulty ----------
@@ -572,7 +605,7 @@ var SKI = window.SKI = window.SKI || {};
         <div class="slope-legend">${legend}${sl.routes ? `<span>Plus ${sl.routes} km of ski routes (marked, not groomed)</span>` : ""}</div>
       </div>
       ${byArea}
-      <p class="source">Km, lifts and altitudes come from <a href="${esc(r.factParts?.[0]?.url || "https://www.skiresort.com")}" target="_blank" rel="noopener">Skiresort.info</a>, which only says "easy" for green and blue together. ${split ? `We split that into green and blue using the ratio of the runs mapped in <a href="https://openskimap.org" target="_blank" rel="noopener">OpenStreetMap</a> (via OpenSkiMap), so the green/blue split is approximate and only as complete as the map.` : ""} Red and black are Skiresort.info's intermediate and difficult. In Austria, Switzerland and Italy there are no green runs, so their blue covers both.</p>`;
+      <details class="explain"><summary>How the colours are counted</summary><p class="source">Km, lifts and altitudes come from <a href="${esc(r.factParts?.[0]?.url || "https://www.skiresort.com")}" target="_blank" rel="noopener">Skiresort.info</a>, which only says "easy" for green and blue together. ${split ? `We split that into green and blue using the ratio of the runs mapped in <a href="https://openskimap.org" target="_blank" rel="noopener">OpenStreetMap</a> (via OpenSkiMap), so the green/blue split is approximate and only as complete as the map.` : ""} Red and black are Skiresort.info's intermediate and difficult. In Austria, Switzerland and Italy there are no green runs, so their blue covers both.</p></details>`;
   }
 
   // ---------- crowds ----------
@@ -583,14 +616,11 @@ var SKI = window.SKI = window.SKI || {};
   function busyBlock(x) {
     const rowsHtml = x.crowdDays.map(d => `<tr><td>${dayLabel(d.date)}</td><td><span class="busy-dot lvl-${busyLevel(d.level)}"></span>${busyWord(d.level)}</td><td>${esc(d.reasons.map(r => r.label).join("; ") || "Normal weekday")}</td></tr>`).join("");
     return `<table class="tbl"><thead><tr><th>Day</th><th>Expect</th><th>Why</th></tr></thead><tbody>${rowsHtml}</tbody></table>
-      <p class="source">Holiday dates are official: public holidays from OpenHolidays and the BOE, school holidays from OpenHolidays (France, Andorra) and each Spanish region's school calendar (Asturias and Cantabria haven't published theirs). How much each holiday fills ${esc(x.r.name)} is our estimate. We count holidays in: ${esc(catchmentText(x.r))}. The calendar under "When" shows the weeks around your trip.</p>`;
+      <p class="source">Holiday dates are official: public holidays from OpenHolidays and the BOE, school holidays from OpenHolidays (France, Andorra) and each Spanish region's school calendar (Asturias and Cantabria haven't published theirs). How much each holiday fills ${esc(x.r.name)} is our estimate. We count holidays in: ${esc(catchmentText(x.r))}.</p>`;
   }
   const busyLevel = l => l >= 0.8 ? 3 : l >= 0.55 ? 2 : l >= 0.3 ? 1 : 0;
 
-  function renderBusyCalendar() {
-    const box = $("#busyCal");
-    const x = rows.find(r => r.r.id === selectedId) || rows[0];
-    if (!x) { box.innerHTML = ""; return; }
+  function calendarHtml(x) {
     const r = x.r;
     let first = SKI.addDays(state.start, -7);
     while (new Date(first + "T12:00:00Z").getUTCDay() !== 1) first = SKI.addDays(first, -1);
@@ -604,14 +634,11 @@ var SKI = window.SKI = window.SKI || {};
       const tip = `${dayLabel(d)}: ${busyWord(c.level)}${c.reasons.length ? ". " + c.reasons.map(x => x.label).join("; ") : ""}`;
       cells += `<button type="button" class="day lvl-${busyLevel(c.level)} ${trip.has(d) ? "in-trip" : ""} ${d < today ? "past" : ""}" data-date="${d}" data-tip="${esc(tip)}" aria-label="${esc(tip)}">${dt.getUTCDate() === 1 || i === 0 ? dt.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" }) + " " : ""}${dt.getUTCDate()}</button>`;
     }
-    box.innerHTML = `<h3>Busy days at ${esc(r.name)}</h3>
+    return `<div class="busy-cal">
       <div class="cal-head" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
       <div class="cal">${cells}</div>
       <div class="cal-legend"><span><i class="lvl-0"></i>Quiet</span><span><i class="lvl-1"></i>Some crowds</span><span><i class="lvl-2"></i>Busy</span><span><i class="lvl-3"></i>Very busy</span><span><i class="in-trip-key"></i>Your trip</span></div>
-      <p class="hint">Pick a day to start your trip there. Holiday dates are official; how busy they make this resort is our estimate. Select another resort to see its calendar.</p>`;
-    box.querySelectorAll(".day").forEach(b => b.addEventListener("click", () => {
-      state.start = b.dataset.date; save(); renderDates(); render();
-    }));
+      <p class="hint">Click a day to start your trip there. Hover for the holidays behind it.</p></div>`;
   }
 
   // ---------- where to stay ----------
@@ -723,10 +750,11 @@ var SKI = window.SKI = window.SKI || {};
   // ---------- selection & render ----------
   function select(id, pan = true) {
     selectedId = id;
-    renderRanking(); renderTicket(); renderMap(); renderBusyCalendar();
+    renderRanking(); renderTicket(); renderMap();
     const r = SKI.RESORTS.find(z => z.id === id);
     if (pan && r) map.panTo([r.lat, r.lon]);
-    if (window.innerWidth < 1100) $("#ticket").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (window.innerWidth < 1200) $("#ticket").scrollIntoView({ behavior: "smooth", block: "start" });
+    else $(".ticket-col").scrollTop = 0;
   }
   document.addEventListener("click", e => {
     const el = e.target.closest("[data-id]");
@@ -742,9 +770,24 @@ var SKI = window.SKI = window.SKI || {};
     $("#tripLine").textContent = `${state.days} ski day${state.days > 1 ? "s" : ""}, ${dayLabel(state.start)}${state.days > 1 ? " to " + dayLabel(end) : ""}, ${n} ${n === 1 ? "person" : "people"} in ${c} car${c === 1 ? "" : "s"}`;
   }
 
+  // one-line summaries shown next to each settings heading, useful when the section is folded
+  function renderSummaries() {
+    const n = state.friends.length, c = state.cars.length, located = state.friends.filter(f => f.place).length;
+    $("#sumWho").textContent = `${n} ${n === 1 ? "person" : "people"}, ${c} car${c === 1 ? "" : "s"}${located < n ? `, ${n - located} without a town` : ""}`;
+    $("#sumWhen").textContent = `${dayLabel(state.start)}, ${state.days} day${state.days > 1 ? "s" : ""}`;
+    const top = WEIGHTS.filter(([k]) => state.weights[k] > 0).sort((a, b) => state.weights[b[0]] - state.weights[a[0]]);
+    const best = top.filter(([k]) => state.weights[k] === state.weights[top[0]?.[0]]).map(([, l]) => l.toLowerCase());
+    $("#sumPrefs").textContent = best.length ? `${best.slice(0, 2).join(" and ")}${best.length > 2 ? " and more" : ""} first, ${state.maxDrive}h max` : "nothing weighted";
+  }
+  const openPanels = JSON.parse(localStorage.getItem("ski:panels") || "{}");
+  document.querySelectorAll("details[data-panel]").forEach(d => {
+    if (d.dataset.panel in openPanels) d.open = openPanels[d.dataset.panel];
+    d.addEventListener("toggle", () => { openPanels[d.dataset.panel] = d.open; localStorage.setItem("ski:panels", JSON.stringify(openPanels)); });
+  });
+
   function render() {
     rows = SKI.evaluate(state, data);
-    renderStatus(); renderTripLine(); renderAdvisor(); renderRanking(); renderTicket(); renderMap(); renderBusyCalendar();
+    renderStatus(); renderTripLine(); renderAdvisor(); renderRanking(); renderTicket(); renderMap(); renderSummaries();
   }
 
   // ---------- boot ----------

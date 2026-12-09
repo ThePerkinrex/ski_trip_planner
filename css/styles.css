@@ -14,6 +14,10 @@
   --busy-0: #f7f9fb; --busy-1: #fbe3c4; --busy-2: #f0a85a; --busy-3: #b85a12; --busy-ink-3: #ffffff;
   /* piste signage colours */
   --piste-green: #2e9e4f; --piste-blue: #2563c9; --piste-red: #d42a3a; --piste-black: #111111;
+  /* the night-blue of a piste-map header, used in both themes; contour lines only go on surfaces this dark */
+  --night: #13233a; --night-ink: #eef3f7; --night-soft: #a9b8c9;
+  --topo-rail: none;                         /* settings rail: light in this theme, so no contours */
+  --topo-stub: url("../img/topo-aneto.svg"); /* ticket stub is night-blue in this theme */
   --display: "Barlow Condensed", "Arial Narrow", sans-serif;
   --body: "Barlow", system-ui, sans-serif;
   color-scheme: light dark;
@@ -32,6 +36,9 @@
     --muted-mark: #4a5a6c;
     --busy-0: #1b2a3c; --busy-1: #4a3a24; --busy-2: #a0652a; --busy-3: #f0a85a; --busy-ink-3: #1b1205;
     --piste-black: #000000;
+    --night: #0a1422; --night-soft: #9fb0c3;
+    --topo-rail: url("../img/topo-aneto.svg"); /* rail is dark here */
+    --topo-stub: none;                         /* stub is pale here */
   }
 }
 
@@ -51,13 +58,16 @@ button, input { font: inherit; color: inherit; }
 .masthead {
   display: flex; align-items: baseline; gap: 1.25rem; flex-wrap: wrap;
   padding: 0.9rem 1.5rem 0.8rem;
-  border-bottom: 3px solid var(--ink);
-  background: var(--paper);
+  color: var(--night-ink);
+  background: var(--night) url("../img/topo-range.svg") center 58% / cover no-repeat;
+  border-bottom: 3px solid var(--red);
 }
 .wordmark { font-size: 2rem; font-weight: 700; line-height: 1; }
-.trip-line { margin: 0; color: var(--ink-soft); font-size: 1rem; }
+.trip-line { margin: 0; color: var(--night-soft); font-size: 1rem; }
 .masthead-actions { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; }
-.status { color: var(--ink-soft); font-size: 0.875rem; }
+.status { color: var(--night-soft); font-size: 0.875rem; }
+.masthead .btn { background: var(--night-ink); border-color: var(--night-ink); color: var(--night); }
+.masthead .btn:hover { background: transparent; color: var(--night-ink); }
 .status button { margin-left: 0.4rem; }
 
 .btn {
@@ -73,11 +83,40 @@ button, input { font: inherit; color: inherit; }
 }
 .btn-icon:hover { background: var(--blue-soft); color: var(--ink); }
 
-/* ---------- layout ---------- */
-.layout { display: grid; grid-template-columns: 340px 1fr; min-height: calc(100vh - 64px); }
-.controls { border-right: 1px solid var(--rule); background: var(--paper); padding: 0.5rem 0 2rem; }
-.panel { padding: 1rem 1.25rem; border-bottom: 1px solid var(--rule); }
-.panel h2 { font-size: 1.3rem; margin-bottom: 0.6rem; }
+/* ---------- layout ----------
+   Wide screens: a full-height app with three columns that scroll on their own:
+   settings | map + ranking | the selected resort's card. */
+.layout { display: grid; grid-template-columns: 330px minmax(0, 1fr); }
+.controls {
+  border-right: 1px solid var(--rule); padding: 0.25rem 0 2rem;
+  background: var(--paper) var(--topo-rail) center top / cover no-repeat;
+}
+.panel { padding: 0.85rem 1.25rem; border-bottom: 1px solid var(--rule); }
+/* a halo in the rail's own colour keeps contour lines from ever touching the letters */
+.controls :is(h2, h3, p, label, legend, .sum, .place-state, .hint, .seats, .car-members) { text-shadow: 0 0 2px var(--paper), 0 0 4px var(--paper); }
+.panel > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+.panel > summary::-webkit-details-marker { display: none; }
+.panel > summary h2 { font-size: 1.3rem; display: inline; }
+.panel > summary h2::before {
+  content: ""; display: inline-block; width: 0.45rem; height: 0.45rem; margin: 0 0.55rem 0.2rem 0;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform 0.15s;
+}
+.panel[open] > summary h2::before { transform: rotate(45deg); }
+.panel > summary .sum { font-size: 0.84rem; color: var(--ink-soft); }
+.panel[open] > summary .sum { display: none; }
+.panel[open] > summary { margin-bottom: 0.7rem; }
+.sub-head { font-size: 1.1rem; margin: 1rem 0 0.5rem; }
+.limit { margin-top: 0.9rem; }
+
+@media (min-width: 1200px) {
+  body { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+  .layout { grid-template-columns: 330px minmax(380px, 1fr) minmax(500px, 1.15fr); min-height: 0; }
+  .controls, .main, .ticket-col { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .main { display: flex; flex-direction: column; overflow: hidden; }
+  .map { flex: 0 0 38%; min-height: 220px; }
+  .ranking-col { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+  .ticket-col { padding: 1.25rem 1.5rem 2rem 1rem; }
+}
 
 [hidden] { display: none !important; }
 .field { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.875rem; color: var(--ink-soft); margin-bottom: 0.6rem; }
@@ -134,7 +173,7 @@ button, input { font: inherit; color: inherit; }
 .btn-remove:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* busy-days calendar */
-.busy-cal h3 { font-size: 1.05rem; margin: 0.8rem 0 0.35rem; }
+.busy-cal { max-width: 460px; }
 .cal-head, .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
 .cal-head span { font-size: 0.72rem; color: var(--ink-soft); text-align: center; }
 .cal .day {
@@ -188,9 +227,10 @@ button, input { font: inherit; color: inherit; }
 .guide p { margin: 0; color: var(--ink-soft); font-size: 0.92rem; max-width: 60ch; }
 
 /* ---------- main ---------- */
-.main { display: flex; flex-direction: column; min-width: 0; }
-.map { height: 46vh; min-height: 320px; border-bottom: 1px solid var(--rule); z-index: 0; }
-.results { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 1.5rem; padding: 1.25rem 1.5rem 3rem; align-items: start; }
+.main { min-width: 0; }
+.map { height: 42vh; min-height: 300px; border-bottom: 1px solid var(--rule); z-index: 0; }
+.ranking-col { padding: 1.1rem 1.25rem 2rem; }
+.ticket-col { padding: 1.25rem; min-width: 0; }
 .section-head { font-size: 1.35rem; margin: 1.25rem 0 0.5rem; }
 
 /* advisor: written like a guide's margin notes */
@@ -222,14 +262,14 @@ button, input { font: inherit; color: inherit; }
 
 /* ---------- the ticket ---------- */
 .ticket {
-  position: sticky; top: 1rem;
+  position: relative; /* anchors the punched notches */
   display: grid; grid-template-columns: 6.5rem 1fr;
   background: var(--paper); border-radius: 6px;
   box-shadow: 0 1px 0 var(--rule), 0 10px 30px rgba(19, 35, 58, 0.12);
 }
 .ticket:empty { display: none; }
 .stub {
-  background: var(--ink); color: var(--paper); border-radius: 6px 0 0 6px;
+  background: var(--ink) var(--topo-stub) center top / 420px auto repeat-y; color: var(--paper); border-radius: 6px 0 0 6px;
   padding: 1rem 0.5rem; text-align: center; position: relative;
   display: flex; flex-direction: column; align-items: center; gap: 0.2rem;
 }
@@ -255,6 +295,18 @@ button, input { font: inherit; color: inherit; }
 .specs b { font-family: var(--display); font-size: 1.25rem; font-weight: 600; margin-right: 0.2rem; }
 .specs li { color: var(--ink-soft); font-size: 0.88rem; }
 .ticket h3 { font-size: 1.15rem; margin: 1.1rem 0 0.45rem; }
+.ticket-head .specs { margin-bottom: 0.5rem; }
+.key-facts { padding-top: 0.5rem; border-top: 1px solid var(--rule); }
+.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--rule); margin: 0.4rem 0 0.2rem; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.tabs [role="tab"] {
+  border: 0; background: none; cursor: pointer; white-space: nowrap;
+  font: 600 1.05rem var(--display); letter-spacing: 0.01em; color: var(--ink-soft);
+  padding: 0.45rem 0.7rem 0.4rem; border-bottom: 3px solid transparent; margin-bottom: -1px;
+}
+.tabs [role="tab"]:hover { color: var(--ink); }
+.tabs [role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--red); }
+.tabpanel > h3:first-child, .tabpanel > .slopes:first-child { margin-top: 0.9rem; }
+.tabpanel .slopes:first-child { padding-top: 0.2rem; }
 .notes { margin: 0; max-width: 64ch; }
 .warn-line { color: var(--red); font-weight: 500; margin: 0.4rem 0 0; }
 
@@ -307,16 +359,18 @@ button, input { font: inherit; color: inherit; }
 .leaflet-tooltip { font-family: var(--body); }
 
 /* ---------- responsive ---------- */
-@media (max-width: 1100px) {
-  .results { grid-template-columns: 1fr; }
-  .ticket { position: static; }
+@media (max-width: 1199px) {
+  .layout { grid-template-areas: "controls main" "controls card"; grid-template-rows: auto 1fr; align-items: start; }
+  .controls { grid-area: controls; align-self: stretch; }
+  .main { grid-area: main; }
+  .ticket-col { grid-area: card; }
 }
 @media (max-width: 760px) {
-  .layout { grid-template-columns: 1fr; }
+  .layout { grid-template-columns: 1fr; grid-template-areas: "controls" "main" "card"; }
   .controls { border-right: 0; }
   .masthead { padding: 0.8rem 1rem; }
   .masthead-actions { margin-left: 0; }
-  .results { padding: 1rem; }
+  .ranking-col, .ticket-col { padding: 1rem; }
   .ticket { grid-template-columns: 4.5rem 1fr; }
   .ticket::before, .ticket::after { left: calc(4.5rem - 9px); }
   .stub .big { font-size: 2.4rem; }
