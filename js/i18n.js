@@ -24,6 +24,10 @@ var SKI = window.SKI = window.SKI || {};
     linkCopied: ["Link copied", "Enlace copiado", "Enllaç copiat"],
     copyPrompt: ["Copy this link:", "Copia este enlace:", "Copia aquest enllaç:"],
     language: ["Language", "Idioma", "Idioma"],
+    theme: ["Light or dark", "Claro u oscuro", "Clar o fosc"],
+    themeAuto: ["Match my device", "Como el dispositivo", "Com el dispositiu"],
+    themeLight: ["Light", "Claro", "Clar"],
+    themeDark: ["Dark", "Oscuro", "Fosc"],
     who: ["Who's going", "Quién va", "Qui hi va"],
     addFriend: ["Add a friend", "Añadir a alguien", "Afegeix algú"],
     cars: ["Cars", "Coches", "Cotxes"],
@@ -378,6 +382,7 @@ var SKI = window.SKI = window.SKI || {};
   // static page text: elements carry data-i18n (text), data-i18n-aria (aria-label) or data-i18n-ph (placeholder)
   SKI.translatePage = () => {
     document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = SKI.t(el.dataset.i18n); });
+    document.querySelectorAll("[data-i18n-title]").forEach(el => { el.title = SKI.t(el.dataset.i18nTitle); });
     document.querySelectorAll("[data-i18n-aria]").forEach(el => el.setAttribute("aria-label", SKI.t(el.dataset.i18nAria)));
     document.title = SKI.t("appTitle");
   };

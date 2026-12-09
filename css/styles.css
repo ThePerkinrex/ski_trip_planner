@@ -13,6 +13,8 @@
   /* crowd levels: one amber hue, light to dark, kept apart from the blue match-score scale */
   --busy-0: #f7f9fb; --busy-1: #fbe3c4; --busy-2: #f0a85a; --busy-3: #b85a12; --busy-ink-3: #ffffff;
   /* snow-certainty status: always shown with an icon and a word, never colour alone */
+  /* one colour per car (and its people), fixed slot per car; validated for colour-blind separation; always beside the car's name */
+  --car-0: #f47230; --car-1: #00b894; --car-2: #6a4ce2; --car-3: #f2a600; --car-4: #ee7fac; --car-5: #008a17; --car-x: #8a97a6;
   --good-bg: #e2f3e7; --good-ink: #17643a; --fair-bg: #fdf0cc; --fair-ink: #6e4a00; --poor-bg: #fbe3e5; --poor-ink: #9c1c2a;
   /* piste signage colours */
   --piste-green: #2e9e4f; --piste-blue: #2563c9; --piste-red: #d42a3a; --piste-black: #111111;
@@ -24,8 +26,9 @@
   --body: "Barlow", system-ui, sans-serif;
   color-scheme: light dark;
 }
+/* dark theme: follows the system unless the header switch picks light or dark (data-theme on <html>) */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --ground: #0f1a28;
     --paper: #172536;
     --ink: #e6edf5;
@@ -37,6 +40,7 @@
     --seq-1: #2a4562; --seq-2: #35628f; --seq-3: #4f86c0; --seq-4: #7fb0e6; --seq-5: #b9d6f5;
     --muted-mark: #4a5a6c;
     --busy-0: #1b2a3c; --busy-1: #4a3a24; --busy-2: #a0652a; --busy-3: #f0a85a; --busy-ink-3: #1b1205;
+    --car-0: #e76624; --car-1: #00a888; --car-2: #9887ef; --car-3: #d28e05; --car-4: #e24d8b; --car-5: #0aac23; --car-x: #6b7a8c;
     --good-bg: #183a27; --good-ink: #8fdcaa; --fair-bg: #3a3017; --fair-ink: #f2cf78; --poor-bg: #42202a; --poor-ink: #ff9fa8;
     --piste-black: #000000;
     --night: #0a1422; --night-soft: #9fb0c3;
@@ -44,6 +48,27 @@
     --topo-stub: none;                         /* stub is pale here */
   }
 }
+:root[data-theme="dark"] {
+  --ground: #0f1a28;
+  --paper: #172536;
+  --ink: #e6edf5;
+  --ink-soft: #a3b2c3;
+  --rule: #2b3c51;
+  --blue: #7fb0e6;
+  --blue-soft: #22384f;
+  --red: #ff5a64;
+  --seq-1: #2a4562; --seq-2: #35628f; --seq-3: #4f86c0; --seq-4: #7fb0e6; --seq-5: #b9d6f5;
+  --muted-mark: #4a5a6c;
+  --busy-0: #1b2a3c; --busy-1: #4a3a24; --busy-2: #a0652a; --busy-3: #f0a85a; --busy-ink-3: #1b1205;
+  --car-0: #e76624; --car-1: #00a888; --car-2: #9887ef; --car-3: #d28e05; --car-4: #e24d8b; --car-5: #0aac23; --car-x: #6b7a8c;
+    --good-bg: #183a27; --good-ink: #8fdcaa; --fair-bg: #3a3017; --fair-ink: #f2cf78; --poor-bg: #42202a; --poor-ink: #ff9fa8;
+  --piste-black: #000000;
+  --night: #0a1422; --night-soft: #9fb0c3;
+  --topo-rail: url("../img/topo-aneto.svg"); /* rail is dark here */
+  --topo-stub: none;                         /* stub is pale here */
+  color-scheme: dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; }
@@ -132,7 +157,9 @@ button, input { font: inherit; color: inherit; }
 /* friends */
 .friends { list-style: none; margin: 0 0 0.75rem; padding: 0; display: grid; gap: 0.6rem; }
 .friend { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.4rem; align-items: start; position: relative; }
+.friend > * { min-width: 0; }
 .friend .place-wrap { position: relative; }
+.friend .place-wrap input { width: 100%; }
 .friend .btn-remove { justify-self: start; align-self: center; padding: 0.2rem 0.5rem; font-size: 0.78rem; }
 .friend .place-state { font-size: 0.78rem; color: var(--ink-soft); margin-top: 0.15rem; }
 .friend .place-state.ok::before { content: ""; display: inline-block; width: 7px; height: 7px; background: var(--ink); margin-right: 0.35rem; vertical-align: 1px; }
@@ -154,7 +181,7 @@ button, input { font: inherit; color: inherit; }
 
 /* cars: each one framed like a lift-line ticket barrier */
 .cars { display: grid; gap: 0.8rem; margin-bottom: 0.75rem; }
-.car { border: 1px solid var(--rule); border-left: 4px solid var(--ink); border-radius: 3px; padding: 0.6rem 0.75rem 0.3rem; background: var(--ground); }
+.car { border: 1px solid var(--rule); border-left: 4px solid var(--car, var(--ink)); border-radius: 3px; padding: 0.6rem 0.75rem 0.3rem; background: var(--ground); }
 .car-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.4rem; }
 .car-head h3 { font-size: 1.15rem; }
 .seats { font-size: 0.82rem; color: var(--ink-soft); }
@@ -165,7 +192,7 @@ button, input { font: inherit; color: inherit; }
 .seg label { position: relative; padding: 0.25rem 0.7rem; cursor: pointer; }
 .seg label + label { border-left: 1px solid var(--ink); }
 .seg input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
-.seg label:has(input:checked) { background: var(--ink); color: var(--paper); }
+.seg label:has(input:checked) { background: var(--ink); color: var(--paper); font-weight: 600; }
 .seg label:has(input:focus-visible) { outline: 2px solid var(--red); outline-offset: -3px; }
 
 .btn-remove {
@@ -370,7 +397,7 @@ button, input { font: inherit; color: inherit; }
 }
 
 /* map markers */
-.home-pin { width: 12px; height: 12px; background: var(--ink); border: 2px solid var(--paper); box-shadow: 0 0 0 1px var(--ink); }
+.home-pin { width: 14px; height: 14px; background: var(--car, var(--ink)); border: 2px solid var(--paper); box-shadow: 0 0 0 1px var(--ink); }
 .leaflet-tooltip { font-family: var(--body); }
 
 /* ---------- responsive ---------- */
@@ -422,13 +449,19 @@ button, input { font: inherit; color: inherit; }
 .b-poor { background: var(--poor-bg); color: var(--poor-ink); }
 .verdict .badge { margin-right: 0.35rem; font-size: 0.9rem; }
 
-/* language switch */
-.lang-switch { display: inline-flex; border: 1px solid var(--night-soft); border-radius: 4px; overflow: hidden; }
-.lang-switch button { all: unset; cursor: pointer; padding: 0.2rem 0.5rem; font-size: 0.8rem; font-weight: 600; color: var(--night-soft); }
-.lang-switch button + button { border-left: 1px solid var(--night-soft); }
-.lang-switch button[aria-pressed="true"] { background: var(--night-ink); color: var(--night); }
-.lang-switch button:hover:not([aria-pressed="true"]) { color: var(--night-ink); }
-.lang-switch button:focus-visible { outline: 2px solid var(--red); outline-offset: -2px; }
+/* header switches: language and theme */
+.hd-switch .ico { width: 0.95rem; height: 0.95rem; }
+.hd-switch { display: inline-flex; border: 1px solid var(--night-soft); border-radius: 4px; overflow: hidden; }
+.hd-switch button { all: unset; display: inline-flex; align-items: center; cursor: pointer; padding: 0.2rem 0.5rem; font-size: 0.8rem; font-weight: 600; color: var(--night-soft); }
+.hd-switch button + button { border-left: 1px solid var(--night-soft); }
+.hd-switch button[aria-pressed="true"] { background: var(--night-ink); color: var(--night); }
+.hd-switch button:hover:not([aria-pressed="true"]) { color: var(--night-ink); }
+.hd-switch button:focus-visible { outline: 2px solid var(--red); outline-offset: -2px; }
 
 /* wide tables scroll inside the card on phones instead of stretching the page */
 .tbl-wrap { overflow-x: auto; }
+
+/* car colours: a swatch beside every car name, a bar on each car card and each person's row */
+.car-dot { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--car, var(--car-x)); flex: none; vertical-align: -0.05em; margin-right: 0.35rem; box-shadow: 0 0 0 1px var(--paper), 0 0 0 2px var(--rule); }
+.friend { border-left: 4px solid var(--car, transparent); padding-left: 0.45rem; }
+.car-head h3 { display: flex; align-items: center; }

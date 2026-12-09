@@ -139,6 +139,21 @@ var SKI = window.SKI = window.SKI || {};
     });
   }
 
+  // ---------- car colours ----------
+  // Each car keeps a colour slot for life, so removing one car never repaints the others.
+  // Six slots; a seventh car and beyond share a neutral grey (the name always sits beside the colour).
+  const CAR_SLOTS = 6;
+  function assignCarColors() {
+    state.cars.forEach(c => {
+      if (Number.isInteger(c.color) && c.color >= 0 && !state.cars.some(o => o !== c && o.color === c.color && state.cars.indexOf(o) < state.cars.indexOf(c))) return;
+      const used = new Set(state.cars.filter(o => o !== c && Number.isInteger(o.color)).map(o => o.color));
+      const free = [...Array(CAR_SLOTS).keys()].find(k => !used.has(k));
+      c.color = free ?? -1;
+    });
+  }
+  const carVar = c => (c && c.color >= 0 && c.color < CAR_SLOTS ? `var(--car-${c.color})` : "var(--car-x)");
+  const carDot = c => `<span class="car-dot" style="--car:${carVar(c)}" aria-hidden="true"></span>`;
+
   // ---------- friends ----------
   function carOptions(selected) {
     return state.cars.map(c => `<option value="${c.id}" ${c.id === selected ? "selected" : ""}>${esc(SKI.carLabel(c, state.friends))}</option>`).join("")
@@ -147,9 +162,11 @@ var SKI = window.SKI = window.SKI || {};
   function renderFriends() {
     const ul = $("#friends");
     ul.innerHTML = "";
+    assignCarColors();
     state.friends.forEach((f, i) => {
       const li = document.createElement("li");
       li.className = "friend";
+      li.style.setProperty("--car", carVar(state.cars.find(c => c.id === f.car)));
       li.innerHTML = `
         <input aria-label="${esc(t("nameAria"))}" value="${esc(f.name)}" placeholder="${esc(t("namePh"))}">
         <div class="place-wrap">
@@ -225,14 +242,16 @@ var SKI = window.SKI = window.SKI || {};
   function renderCars() {
     const box = $("#cars");
     box.innerHTML = "";
+    assignCarColors();
     state.cars.forEach(c => {
       const members = state.friends.filter(f => f.car === c.id);
       const el = document.createElement("div");
       el.className = "car";
+      el.style.setProperty("--car", carVar(c));
       const rate = SKI.carRate(c);
       el.innerHTML = `
         <div class="car-head">
-          <h3>${esc(SKI.carLabel(c, state.friends))}</h3>
+          <h3>${carDot(c)}${esc(SKI.carLabel(c, state.friends))}</h3>
           <span class="seats ${members.length > 5 ? "over" : ""}">${t("people", { n: members.length })}</span>
         </div>
         <label class="field">${t("driver")}<select data-f="driver">${members.map(f => `<option value="${f.id}" ${f.id === c.driver ? "selected" : ""}>${esc(f.name || t("unnamed"))}</option>`).join("")}</select></label>
@@ -340,6 +359,20 @@ var SKI = window.SKI = window.SKI || {};
       setTimeout(() => ($("#shareBtn").textContent = t("share")), 2000);
     });
 
+    // light/dark switch: "auto" follows the device; applied at once, no reload
+    const themeButtons = document.querySelectorAll("#themeSwitch button");
+    const showTheme = () => {
+      const cur = document.documentElement.dataset.theme || "auto";
+      themeButtons.forEach(b => b.setAttribute("aria-pressed", b.dataset.themeSet === cur));
+    };
+    themeButtons.forEach(b => b.addEventListener("click", () => {
+      const v = b.dataset.themeSet;
+      if (v === "auto") { delete document.documentElement.dataset.theme; localStorage.removeItem("ski:theme"); }
+      else { document.documentElement.dataset.theme = v; localStorage.setItem("ski:theme", v); }
+      showTheme();
+    }));
+    showTheme();
+
     // language switch
     document.querySelectorAll("#langSwitch button").forEach(b => {
       b.setAttribute("aria-pressed", b.dataset.lang === SKI.LANG);
@@ -384,7 +417,7 @@ var SKI = window.SKI = window.SKI || {};
     homeLayer.clearLayers();
     state.friends.filter(f => f.place).forEach(f => {
       const car = state.cars.find(c => c.id === f.car);
-      L.marker([f.place.lat, f.place.lon], { icon: L.divIcon({ className: "", html: '<div class="home-pin"></div>', iconSize: [12, 12] }), keyboard: false })
+      L.marker([f.place.lat, f.place.lon], { icon: L.divIcon({ className: "", html: `<div class="home-pin" style="--car:${carVar(car)}"></div>`, iconSize: [14, 14] }), keyboard: false })
         .bindTooltip(`${esc(t("startsIn", { name: f.name || t("someone"), place: f.place.name }))}${car ? ` (${esc(SKI.carLabel(car, state.friends))})` : ""}`).addTo(homeLayer);
     });
     resortLayer.clearLayers();
@@ -529,10 +562,10 @@ var SKI = window.SKI = window.SKI || {};
     const nights = Math.max(0, state.days - 1);
     const meta = rows.meta;
 
-    const carRows = x.cars.map(c => `<tr><td>${esc(c.label)}</td><td>${esc(c.ready ? c.pickupOrder.join(t("then")) : "–")}</td>
+    const carRows = x.cars.map(c => `<tr><td>${carDot(c.car)}${esc(c.label)}</td><td>${esc(c.ready ? c.pickupOrder.join(t("then")) : "–")}</td>
       <td class="num">${c.ready ? fmtH(c.hours) : "–"}</td><td class="num">${c.ready ? Math.round(c.km) + " km" : "–"}</td>
       <td class="num">${c.ready ? eur(c.cost) : "–"}</td></tr>`).join("");
-    const personRows = x.drives.map(d => `<tr><td>${esc(d.name)}${d.driver ? t("driving") : ""}</td><td>${esc(d.car)}</td>
+    const personRows = x.drives.map(d => `<tr><td>${esc(d.name)}${d.driver ? t("driving") : ""}</td><td>${d.carRef ? carDot(d.carRef) : ""}${esc(d.car)}</td>
       <td class="num">${d.hours != null ? fmtH(d.hours) : "–"}</td><td class="num">${d.fuel != null ? eur(d.fuel) : "–"}</td></tr>`).join("");
     const parts = WEIGHTS.map(([k, label]) => {
       const v = Math.round(x.parts[k] * 100), off = state.weights[k] === 0;

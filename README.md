@@ -38,6 +38,9 @@ The page is in English, Spanish and Catalan. It follows the browser's language, 
 in the header overrides it (remembered in this browser). Dates, euros and holiday names follow the language.
 Snow certainty is shown as a coloured badge that always carries its word (snow-sure, usually good snow, a
 gamble), and resorts show their site icon and country flag.
+Each car has its own colour (up to six, then grey), shown on its card, on its people's rows, on the map
+pins and in the trip tables; a car keeps its colour when others are removed. Light and dark follow the
+device, and the switch in the header can force either (remembered in this browser).
 
 The faint contour lines on dark surfaces are the real Pyrenees (the whole range in the header, the
 Aneto–Posets massif in the settings rail and on the ticket stub), drawn from open elevation data,

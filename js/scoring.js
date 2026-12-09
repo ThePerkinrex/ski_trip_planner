@@ -202,7 +202,7 @@ SKI.evaluate = function (state, data) {
     const drives = located.map(f => {
       const c = cars.find(x => x.members.includes(f));
       return {
-        name: f.name || SKI.t("someone"), from: f.place.name, car: c?.label ?? "–",
+        name: f.name || SKI.t("someone"), from: f.place.name, car: c?.label ?? "–", carRef: c?.car,
         hours: c?.ready ? c.onboard.get(f.id) : null, fuel: c?.ready ? c.perPerson : null, driver: c?.driver === f,
       };
     });
