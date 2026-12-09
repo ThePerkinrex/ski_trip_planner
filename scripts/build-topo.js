@@ -1,4 +1,4 @@
-// Builds the faint contour-line backgrounds in img/: real elevation of the Pyrenees.
+// Builds the faint contour-line backgrounds in src/img/: real elevation of the Pyrenees.
 //
 // Elevation comes from the AWS Terrain Tiles open dataset (Terrarium PNG tiles, from Mapzen;
 // sources include SRTM and EU-DEM). Each pixel stores elevation as (R*256 + G + B/256) - 32768 metres.
@@ -12,7 +12,7 @@ const path = require("path");
 const zlib = require("zlib");
 
 const CACHE = path.join(__dirname, ".cache", "terrarium");
-const OUT = path.join(__dirname, "..", "img");
+const OUT = path.join(__dirname, "..", "src", "img");
 
 const VIEWS = [
   // a wide strip along the whole range, for the masthead

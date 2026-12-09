@@ -53,14 +53,17 @@ contours in the same places.
 
 ## Run it
 
-There's no build step. Serve the folder and open it:
+There's no build step. Everything the browser needs is in `src/`; serve that folder and open it:
 
 ```sh
-python -m http.server 8000
+python -m http.server 8000 -d src
 # then open http://localhost:8000
 ```
 
-Opening `index.html` directly also works in most browsers.
+Opening `src/index.html` directly also works in most browsers.
+
+`src/` is the only folder meant to be published (the scripts and this README stay out of the site). On
+GitHub Pages it is served as a submodule of the personal site, published under `/ski/`.
 
 ## Share with friends
 
@@ -74,17 +77,17 @@ their planner loads your setup.
 | Drive time and distance | OSRM public demo server (`router.project-osrm.org`), table service | 30 days per home town |
 | Town search | Nominatim (OpenStreetMap) | none |
 | Snow and weather | Open-Meteo forecast API at mid-mountain elevation | 3 hours |
-| Past 10 winters | Open-Meteo archive (ERA5), prebuilt into `js/history-data.js` by `node scripts/build-history.js` | rebuild once a year |
-| Slopes by difficulty, lifts, altitude | Skiresort.info (`SKI.FACTS` in `js/data.js`) | n/a |
-| Contour backgrounds | AWS Terrain Tiles (Mapzen; SRTM, EU-DEM), traced into `img/*.svg` by `node scripts/build-topo.js` | static |
-| Green vs blue split | OpenStreetMap run tags via OpenSkiMap.org, prebuilt into `js/slopes-data.js` by `node scripts/build-slopes.js` | rebuild each season |
-| Public and school holidays | OpenHolidays API (Spain, Andorra and France public holidays; French and Andorran school holidays), the BOE for Spain's 2027 public holidays, and each Spanish region's school calendar. Prebuilt into `js/holidays-data.js` by `node scripts/build-holidays.js 2026` | rebuild each season |
-| Resort notes, prices | `js/data.js`, hand-curated; Spanish and Catalan versions in `js/i18n-content.js` | n/a |
-| Resort icons | Each resort's own site icon, fetched once by `node scripts/build-logos.js` into `img/logos/` | static |
+| Past 10 winters | Open-Meteo archive (ERA5), prebuilt into `src/js/history-data.js` by `node scripts/build-history.js` | rebuild once a year |
+| Slopes by difficulty, lifts, altitude | Skiresort.info (`SKI.FACTS` in `src/js/data.js`) | n/a |
+| Contour backgrounds | AWS Terrain Tiles (Mapzen; SRTM, EU-DEM), traced into `src/img/*.svg` by `node scripts/build-topo.js` | static |
+| Green vs blue split | OpenStreetMap run tags via OpenSkiMap.org, prebuilt into `src/js/slopes-data.js` by `node scripts/build-slopes.js` | rebuild each season |
+| Public and school holidays | OpenHolidays API (Spain, Andorra and France public holidays; French and Andorran school holidays), the BOE for Spain's 2027 public holidays, and each Spanish region's school calendar. Prebuilt into `src/js/holidays-data.js` by `node scripts/build-holidays.js 2026` | rebuild each season |
+| Resort notes, prices | `src/js/data.js`, hand-curated; Spanish and Catalan versions in `src/js/i18n-content.js` | n/a |
+| Resort icons | Each resort's own site icon, fetched once by `node scripts/build-logos.js` into `src/img/logos/` | static |
 
 - OSRM durations assume free-flowing traffic and open roads. Snow on passes such as Bonaigua, Envalira
   or Portalet can add a lot of time.
-- Lift prices were researched in December 2026 and each has a source link (`SKI.PRICES` in `js/data.js`).
+- Lift prices were researched in December 2026 and each has a source link (`SKI.PRICES` in `src/js/data.js`).
   Prices the resort hasn't confirmed for 2026/27 are flagged, and resorts with no published price use a
   same-country median for comparison only, labelled as such. Lodging is a rough per-person figure.
 - Spanish school holidays aren't in any API. The 2026/27 dates in `scripts/build-holidays.js` come from regional
@@ -99,22 +102,25 @@ their planner loads your setup.
 ## Project layout
 
 ```
-index.html        page structure
-css/styles.css    styles (light and dark)
-js/i18n.js        language detection, the EN / ES / CA switch and all interface text
-js/i18n-content.js  Spanish and Catalan resort notes, guide, monthly tips and price notes
-js/logos-data.js    generated: which resorts have an icon in img/logos/
-js/data.js        resorts, slopes, ratings, lift prices with sources, snowmaking, holiday catchments, advice text
-js/history-data.js  generated: daily snowfall for the last 10 winters
-js/holidays-data.js generated: public and school holidays for the season
-js/slopes-data.js   generated: run km by colour from OpenStreetMap, for the green/blue split
-scripts/build-history.js  rebuilds history-data.js (slow on purpose, to respect API limits)
-scripts/build-holidays.js rebuilds holidays-data.js
-scripts/build-slopes.js   rebuilds slopes-data.js
-scripts/build-topo.js     rebuilds the contour backgrounds in img/
-scripts/build-logos.js    fetches resort icons into img/logos/
-js/services.js    OSRM routing, Nominatim search, Open-Meteo forecast and caching
-js/scoring.js     component scores and the 0–100 match
-js/advisor.js     written recommendations
-js/app.js         UI, map, persistence and share links
+src/                  the published site
+  index.html          page structure
+  css/styles.css      styles (light and dark)
+  img/                favicon, contour backgrounds, resort icons (img/logos/)
+  js/i18n.js          language detection, the EN / ES / CA switch and all interface text
+  js/i18n-content.js  Spanish and Catalan resort notes, guide, monthly tips and price notes
+  js/data.js          resorts, slopes, ratings, lift prices with sources, snowmaking, holiday catchments, advice text
+  js/logos-data.js    generated: which resorts have an icon in img/logos/
+  js/history-data.js  generated: daily snowfall for the last 10 winters
+  js/holidays-data.js generated: public and school holidays for the season
+  js/slopes-data.js   generated: run km by colour from OpenStreetMap, for the green/blue split
+  js/services.js      OSRM routing, Nominatim search, Open-Meteo forecast and caching
+  js/scoring.js       component scores and the 0–100 match
+  js/advisor.js       written recommendations
+  js/app.js           UI, map, persistence and share links
+scripts/              build scripts, not published; they write into src/
+  build-history.js    rebuilds src/js/history-data.js (slow on purpose, to respect API limits)
+  build-holidays.js   rebuilds src/js/holidays-data.js
+  build-slopes.js     rebuilds src/js/slopes-data.js
+  build-topo.js       rebuilds the contour backgrounds in src/img/
+  build-logos.js      fetches resort icons into src/img/logos/
 ```
