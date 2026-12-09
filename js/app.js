@@ -4,11 +4,14 @@ var SKI = window.SKI = window.SKI || {};
   const $ = sel => document.querySelector(sel);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmtH = SKI.fmtH, eur = SKI.eur;
+  const uid = () => Math.random().toString(36).slice(2, 8);
 
   const WEIGHTS = [
-    ["snow", "Snow"], ["drive", "Short drives"], ["cost", "Low cost"], ["terrain", "Size, quality"], ["crowds", "No crowds"],
+    ["snow", "Snow amount"], ["certainty", "Snow certainty"], ["drive", "Short drives"],
+    ["cost", "Low cost"], ["terrain", "Size, quality"], ["crowds", "No crowds"],
   ];
   const REGION_NAMES = { ES: "Spain", AD: "Andorra", FR: "France", alps: "Alps" };
+  const NEW_CAR = { mode: "fuel", perKm: 0.12, fuelPrice: 1.55, consumption: 6.5 };
 
   // ---------- state ----------
   function nextFriday() {
@@ -16,32 +19,57 @@ var SKI = window.SKI = window.SKI || {};
     while (d.getDay() !== 5) d.setDate(d.getDate() + 1);
     return d.toISOString().slice(0, 10);
   }
-  const DEFAULT = {
-    friends: [{ name: "Me", place: null }],
-    start: nextFriday(), days: 3,
-    weights: { snow: 3, drive: 3, cost: 2, terrain: 2, crowds: 1 },
-    maxDrive: 7, perCar: 4, costPerKm: 0.12,
-    regions: { ES: true, AD: true, FR: true, alps: false },
-  };
+  function defaults() {
+    const car = { id: uid(), name: "", driver: null, ...NEW_CAR };
+    const me = { id: uid(), name: "Me", place: null, car: car.id };
+    car.driver = me.id;
+    return {
+      friends: [me], cars: [car],
+      start: nextFriday(), days: 3,
+      weights: { snow: 2, certainty: 3, drive: 3, cost: 2, terrain: 2, crowds: 1 },
+      maxDrive: 7,
+      regions: { ES: true, AD: true, FR: true, alps: false },
+    };
+  }
+
+  /** Bring older saved plans and share links up to the current shape. */
+  function migrate(s) {
+    const d = defaults();
+    const out = { ...d, ...s, weights: { ...d.weights, ...(s.weights || {}) }, regions: { ...d.regions, ...(s.regions || {}) } };
+    out.friends = (s.friends || d.friends).map(f => ({ id: f.id || uid(), name: f.name ?? "", place: f.place ?? null, car: f.car ?? null }));
+    if (!Array.isArray(s.cars) || !s.cars.length) {
+      // old plans had one global €/km and "people per car": rebuild cars from that
+      const perCar = s.perCar || 4;
+      out.cars = [];
+      out.friends.forEach((f, i) => {
+        if (i % perCar === 0) out.cars.push({ id: uid(), name: "", driver: f.id, ...NEW_CAR, mode: s.costPerKm ? "km" : "fuel", perKm: s.costPerKm ?? 0.12 });
+        f.car = out.cars[out.cars.length - 1].id;
+      });
+    }
+    out.cars = out.cars.map(c => ({ ...NEW_CAR, ...c }));
+    out.friends.forEach(f => { if (!out.cars.some(c => c.id === f.car)) f.car = out.cars[0].id; });
+    delete out.perCar; delete out.costPerKm;
+    return out;
+  }
 
   function loadState() {
     try {
       if (location.hash.startsWith("#plan=")) {
-        const json = decodeURIComponent(escape(atob(location.hash.slice(6))));
-        return { ...DEFAULT, ...JSON.parse(json) };
+        return migrate(JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(6))))));
       }
     } catch { /* bad link: fall through */ }
     try {
       const saved = JSON.parse(localStorage.getItem("ski:state"));
-      if (saved) return { ...DEFAULT, ...saved };
+      if (saved) return migrate(saved);
     } catch { /* ignore */ }
-    return structuredClone(DEFAULT);
+    return defaults();
   }
   const state = loadState();
   const save = () => localStorage.setItem("ski:state", JSON.stringify(state));
 
-  let drive = null, forecast = null, selectedId = null, rows = [];
-  const status = { routes: "idle", forecast: "idle" };
+  const data = { drive: null, legs: null, forecast: null, history: null };
+  let selectedId = null, rows = [];
+  const status = { routes: "idle", forecast: "idle", history: "idle" };
 
   // ---------- network ----------
   async function loadRoutes() {
@@ -52,10 +80,11 @@ var SKI = window.SKI = window.SKI || {};
       const key = SKI.originKey(f.place);
       if (!seen.has(key)) { seen.add(key); origins.push({ key, lat: f.place.lat, lon: f.place.lon }); }
     }
-    if (!origins.length) { drive = {}; render(); return; }
+    if (!origins.length) { data.drive = {}; data.legs = {}; render(); return; }
     status.routes = "loading"; renderStatus();
     try {
-      drive = await SKI.getDriveMatrix(origins, SKI.RESORTS);
+      const [drive, legs] = await Promise.all([SKI.getDriveMatrix(origins, SKI.RESORTS), SKI.getLegMatrix(origins)]);
+      data.drive = drive; data.legs = legs;
       status.routes = "ok";
     } catch (e) {
       console.error(e);
@@ -63,36 +92,34 @@ var SKI = window.SKI = window.SKI || {};
     }
     render();
   }
-
-  async function loadForecast() {
-    status.forecast = "loading"; renderStatus();
-    try {
-      forecast = await SKI.getForecasts(SKI.RESORTS);
-      status.forecast = "ok";
-    } catch (e) {
-      console.error(e);
-      status.forecast = "error";
-    }
+  async function load(kind, fn) {
+    status[kind] = "loading"; renderStatus();
+    try { data[kind] = await fn(SKI.RESORTS); status[kind] = "ok"; }
+    catch (e) { console.error(e); status[kind] = "error"; }
     render();
   }
+  const loadForecast = () => load("forecast", SKI.getForecasts);
+  const loadHistory = () => load("history", SKI.getHistory);
 
   function renderStatus() {
     const el = $("#status");
-    const parts = [];
-    if (status.routes === "loading") parts.push("Getting drive times");
-    if (status.forecast === "loading") parts.push("Getting snow forecasts");
-    const errs = [];
-    if (status.routes === "error") errs.push("drive times");
-    if (status.forecast === "error") errs.push("snow forecast");
-    el.innerHTML = parts.length ? esc(parts.join(" and ")) + "…" :
-      errs.length ? `Couldn't load ${esc(errs.join(" or "))}.<button class="btn btn-quiet" id="retry" type="button">Retry</button>` : "";
+    const names = { routes: "drive times", forecast: "snow forecast", history: "past winters" };
+    const loading = Object.keys(names).filter(k => status[k] === "loading").map(k => names[k]);
+    const errs = Object.keys(names).filter(k => status[k] === "error").map(k => names[k]);
+    el.innerHTML = loading.length ? `Getting ${esc(loading.join(", "))}…` :
+      errs.length ? `Couldn't load ${esc(errs.join(", "))}.<button class="btn btn-quiet" id="retry" type="button">Retry</button>` : "";
     $("#retry")?.addEventListener("click", () => {
       if (status.routes === "error") loadRoutes();
       if (status.forecast === "error") loadForecast();
+      if (status.history === "error") loadHistory();
     });
   }
 
-  // ---------- controls ----------
+  // ---------- friends ----------
+  function carOptions(selected) {
+    return state.cars.map(c => `<option value="${c.id}" ${c.id === selected ? "selected" : ""}>${esc(SKI.carLabel(c, state.friends))}</option>`).join("")
+      + `<option value="__new">New car</option>`;
+  }
   function renderFriends() {
     const ul = $("#friends");
     ul.innerHTML = "";
@@ -105,10 +132,18 @@ var SKI = window.SKI = window.SKI || {};
           <input aria-label="Home town for ${esc(f.name || "friend")}" list="quickCities" value="${esc(f.place?.name ?? "")}" placeholder="Home town">
           <div class="place-state ${f.place ? "ok" : "warn"}">${f.place ? "Located" : "Type a town and press Enter"}</div>
         </div>
-        <button class="btn-icon" type="button" aria-label="Remove ${esc(f.name || "friend")}" ${state.friends.length === 1 ? "disabled" : ""}>×</button>`;
+        <button class="btn-icon" type="button" aria-label="Remove ${esc(f.name || "friend")}" ${state.friends.length === 1 ? "disabled" : ""}>×</button>
+        <label class="friend-car">Car <select aria-label="Car for ${esc(f.name || "friend")}">${carOptions(f.car)}</select></label>`;
       const [nameIn, placeIn] = li.querySelectorAll("input");
       const stateEl = li.querySelector(".place-state");
-      nameIn.addEventListener("change", () => { f.name = nameIn.value.trim(); save(); render(); });
+      nameIn.addEventListener("change", () => { f.name = nameIn.value.trim(); save(); renderCars(); renderFriends(); render(); });
+      li.querySelector("select").addEventListener("change", e => {
+        if (e.target.value === "__new") {
+          const car = { id: uid(), name: "", driver: f.id, ...NEW_CAR };
+          state.cars.push(car); f.car = car.id;
+        } else f.car = e.target.value;
+        tidyCars(); save(); renderFriends(); renderCars(); render();
+      });
       const pick = place => {
         f.place = place; save(); renderFriends(); fitMap(); loadRoutes();
       };
@@ -142,17 +177,106 @@ var SKI = window.SKI = window.SKI || {};
       placeIn.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); resolve(); } });
       placeIn.addEventListener("change", resolve);
       li.querySelector(".btn-icon").addEventListener("click", () => {
-        state.friends.splice(i, 1); save(); renderFriends(); fitMap(); loadRoutes();
+        state.friends.splice(i, 1); tidyCars(); save(); renderFriends(); renderCars(); fitMap(); loadRoutes();
       });
       ul.append(li);
     });
   }
 
+  // ---------- cars ----------
+  /** Drop empty cars and make sure every car's driver is one of its passengers. */
+  function tidyCars() {
+    state.cars = state.cars.filter(c => state.friends.some(f => f.car === c.id));
+    if (!state.cars.length) {
+      const car = { id: uid(), name: "", driver: state.friends[0]?.id ?? null, ...NEW_CAR };
+      state.cars.push(car);
+      state.friends.forEach(f => (f.car = car.id));
+    }
+    state.cars.forEach(c => {
+      const members = state.friends.filter(f => f.car === c.id);
+      if (!members.some(f => f.id === c.driver)) c.driver = members[0]?.id ?? null;
+    });
+  }
+
+  function renderCars() {
+    const box = $("#cars");
+    box.innerHTML = "";
+    state.cars.forEach(c => {
+      const members = state.friends.filter(f => f.car === c.id);
+      const el = document.createElement("div");
+      el.className = "car";
+      const rate = SKI.carRate(c);
+      el.innerHTML = `
+        <div class="car-head">
+          <h3>${esc(SKI.carLabel(c, state.friends))}</h3>
+          <span class="seats ${members.length > 5 ? "over" : ""}">${members.length} ${members.length === 1 ? "person" : "people"}</span>
+        </div>
+        <label class="field">Driver<select data-f="driver">${members.map(f => `<option value="${f.id}" ${f.id === c.driver ? "selected" : ""}>${esc(f.name || "Unnamed friend")}</option>`).join("")}</select></label>
+        <p class="car-members">${members.length > 1 ? "Passengers: " + members.filter(f => f.id !== c.driver).map(f => esc(f.name || "Unnamed friend") + (f.place ? ` (${esc(f.place.name)})` : "")).join(", ") : "No passengers yet. Choose this car for a friend above."}</p>
+        <div class="seg" role="radiogroup" aria-label="How to cost this car">
+          <label><input type="radio" name="mode-${c.id}" value="fuel" ${c.mode === "fuel" ? "checked" : ""}> Fuel price</label>
+          <label><input type="radio" name="mode-${c.id}" value="km" ${c.mode === "km" ? "checked" : ""}> Price per km</label>
+        </div>
+        ${c.mode === "fuel" ? `
+          <div class="field-row">
+            <label class="field">Fuel, €/L<input type="number" data-f="fuelPrice" min="0" max="5" step="0.01" value="${c.fuelPrice}"></label>
+            <label class="field">Uses, L/100 km<input type="number" data-f="consumption" min="1" max="30" step="0.1" value="${c.consumption}"></label>
+          </div>
+          <p class="hint">That works out to €${rate.toFixed(3)} per km. Tolls aren't included.</p>` : `
+          <label class="field">€ per km, fuel and wear<input type="number" data-f="perKm" min="0" max="2" step="0.01" value="${c.perKm}"></label>`}
+        <p class="hint">Pickups go in the fastest order for each resort. The car's cost is split evenly between everyone in it.</p>`;
+      el.querySelector('[data-f="driver"]').addEventListener("change", e => { c.driver = e.target.value; save(); renderCars(); renderFriends(); render(); });
+      el.querySelectorAll('input[type="radio"]').forEach(r => r.addEventListener("change", () => { c.mode = r.value; save(); renderCars(); render(); }));
+      el.querySelectorAll('input[type="number"]').forEach(inp => inp.addEventListener("change", () => {
+        const v = Number(inp.value);
+        if (Number.isFinite(v) && v >= Number(inp.min) && v <= Number(inp.max)) { c[inp.dataset.f] = v; save(); renderCars(); render(); }
+        else inp.value = c[inp.dataset.f];
+      }));
+      box.append(el);
+    });
+  }
+
+  // ---------- dates ----------
+  function renderDates() {
+    $("#start").value = state.start;
+    $("#days").value = state.days;
+    const forecastEnd = SKI.addDays(SKI.todayIso(), SKI.FORECAST_DAYS - 1);
+    const end = SKI.addDays(state.start, state.days - 1);
+    const hint = $("#forecastHint");
+    const range = `${SKI.longDate(state.start)}${state.days > 1 ? " to " + SKI.longDate(end) : ""}. `;
+    if (state.start > forecastEnd) {
+      const from = SKI.addDays(state.start, -(SKI.FORECAST_DAYS - 1));
+      hint.textContent = range + `The live forecast only reaches ${SKI.longDate(forecastEnd)}. For these dates, snow is judged from the last 10 winters and this season so far. Live forecasts start covering your trip on ${SKI.longDate(from)}.`;
+    } else if (end > forecastEnd) {
+      hint.textContent = range + `The live forecast covers your first ${SKI.daysBetween(state.start, forecastEnd) + 1} day(s). The rest uses past winters.`;
+    } else if (state.start < SKI.todayIso()) {
+      hint.textContent = range + "These dates are in the past.";
+    } else {
+      hint.textContent = range + "Your dates are inside the 16-day live forecast.";
+    }
+  }
+
+  // ---------- controls ----------
   function initControls() {
     $("#quickCities").innerHTML = SKI.QUICK_CITIES.map(c => `<option value="${esc(c[0])}">`).join("");
     $("#addFriend").addEventListener("click", () => {
-      state.friends.push({ name: "", place: null }); save(); renderFriends();
+      // join the last car if it has a seat, otherwise start a new one
+      const lastCar = state.cars[state.cars.length - 1];
+      const f = { id: uid(), name: "", place: null, car: lastCar.id };
+      if (state.friends.filter(x => x.car === lastCar.id).length >= 5) {
+        const car = { id: uid(), name: "", driver: f.id, ...NEW_CAR };
+        state.cars.push(car); f.car = car.id;
+      }
+      state.friends.push(f); save(); renderFriends(); renderCars();
       $("#friends li:last-child input").focus();
+    });
+    $("#addCar").addEventListener("click", () => {
+      // a new car needs someone in it: move the last friend who isn't a driver
+      const mover = [...state.friends].reverse().find(f => !state.cars.some(c => c.driver === f.id));
+      if (!mover) { alert("Every friend is already driving. Add a friend first."); return; }
+      const car = { id: uid(), name: "", driver: mover.id, ...NEW_CAR };
+      state.cars.push(car); mover.car = car.id;
+      tidyCars(); save(); renderFriends(); renderCars(); render();
     });
 
     const bindNum = (id, key, min, max) => {
@@ -160,16 +284,12 @@ var SKI = window.SKI = window.SKI || {};
       el.value = state[key];
       el.addEventListener("change", () => {
         const v = Number(el.value);
-        if (Number.isFinite(v) && v >= min && v <= max) { state[key] = v; save(); render(); } else el.value = state[key];
+        if (Number.isFinite(v) && v >= min && v <= max) { state[key] = v; save(); renderDates(); render(); } else el.value = state[key];
       });
     };
     bindNum("days", "days", 1, 10);
     bindNum("maxDrive", "maxDrive", 1, 20);
-    bindNum("perCar", "perCar", 1, 9);
-    bindNum("costPerKm", "costPerKm", 0, 1);
-    const start = $("#start");
-    start.value = state.start;
-    start.addEventListener("change", () => { if (start.value) { state.start = start.value; save(); render(); } });
+    $("#start").addEventListener("change", e => { if (e.target.value) { state.start = e.target.value; save(); renderDates(); render(); } });
 
     $("#weights").innerHTML = WEIGHTS.map(([k, label]) => `
       <label class="weight"><span>${label}</span>
@@ -219,8 +339,9 @@ var SKI = window.SKI = window.SKI || {};
   function renderMap() {
     homeLayer.clearLayers();
     state.friends.filter(f => f.place).forEach(f => {
+      const car = state.cars.find(c => c.id === f.car);
       L.marker([f.place.lat, f.place.lon], { icon: L.divIcon({ className: "", html: '<div class="home-pin"></div>', iconSize: [12, 12] }), keyboard: false })
-        .bindTooltip(`${esc(f.name || "Friend")} starts in ${esc(f.place.name)}`).addTo(homeLayer);
+        .bindTooltip(`${esc(f.name || "Friend")} starts in ${esc(f.place.name)}${car ? `, in ${esc(SKI.carLabel(car, state.friends))}` : ""}`).addTo(homeLayer);
     });
     resortLayer.clearLayers();
     const shown = new Set(rows.map(x => x.r.id));
@@ -232,7 +353,7 @@ var SKI = window.SKI = window.SKI || {};
         color: sel ? css("--red") : css("--paper"), weight: sel ? 3 : 2,
         fillColor: dim ? css("--muted-mark") : scoreColor(x.score), fillOpacity: 1,
       });
-      m.bindTooltip(`<b>${esc(x.r.name)}</b><br>${dim ? (x.tooFar ? "Too far for someone" : "Likely closed") : `Match ${x.score}/100`}${x.maxH != null ? `<br>Longest drive ${fmtH(x.maxH)}` : ""}`);
+      m.bindTooltip(`<b>${esc(x.r.name)}</b><br>${dim ? (x.tooFar ? "Too far for one of the cars" : "Likely closed") : `Match ${x.score}/100`}${x.maxH != null ? `<br>Longest car journey ${fmtH(x.maxH)}` : ""}`);
       m.on("click", () => select(x.r.id, false));
       m.addTo(resortLayer);
     });
@@ -243,12 +364,14 @@ var SKI = window.SKI = window.SKI || {};
   }
 
   // ---------- results ----------
+  const certaintyWord = x => x.certainty >= 0.8 ? "snow-sure" : x.certainty >= 0.6 ? "usually good snow" : "snow is a gamble";
   function rankRow(x, i) {
     const facts = [];
     if (x.maxH != null) facts.push(`longest drive ${fmtH(x.maxH)}`);
     else if (state.friends.some(f => f.place)) facts.push(status.routes === "error" ? "no route data" : "routing…");
-    facts.push(`${eur(x.cost.total)} per person`);
-    if (x.fresh != null && x.fresh >= 1) facts.push(`${Math.round(x.fresh)} cm new snow`);
+    facts.push(x.cost.liftEstimated ? `about ${eur(x.cost.total)} per person (lift price not published)` : `${eur(x.cost.total)} per person`);
+    if (x.fresh != null && x.fresh >= 1 && !rows.meta?.beyondForecast) facts.push(`${Math.round(x.fresh)} cm new snow`);
+    facts.push(x.past ? `${certaintyWord(x)} (${x.past.good}/${x.past.n} winters)` : certaintyWord(x));
     if (!x.open) facts.push("likely closed");
     return `<li class="rank-row" tabindex="0" data-id="${x.r.id}" aria-current="${x.r.id === selectedId}">
       <span class="pos">${i + 1}</span>
@@ -261,10 +384,10 @@ var SKI = window.SKI = window.SKI || {};
     const inRange = rows.filter(x => !x.tooFar);
     const out = rows.filter(x => x.tooFar);
     $("#ranking").innerHTML = inRange.length ? inRange.map(rankRow).join("") :
-      `<li class="empty">No resort fits within ${state.maxDrive}h for everyone. Raise "Longest drive for anyone" or turn on more regions.</li>`;
+      `<li class="empty">No resort fits within ${state.maxDrive}h for every car. Raise "Longest drive for any car" or turn on more regions.</li>`;
     const det = $("#outOfRange");
     det.hidden = out.length === 0;
-    det.querySelector("summary").textContent = `${out.length} more resort${out.length === 1 ? " is" : "s are"} over ${state.maxDrive}h for someone`;
+    det.querySelector("summary").textContent = `${out.length} more resort${out.length === 1 ? " is" : "s are"} over ${state.maxDrive}h for one of the cars`;
     det.querySelector("ol").innerHTML = out.map((x, i) => rankRow(x, inRange.length + i)).join("");
   }
   function renderAdvisor() {
@@ -278,45 +401,79 @@ var SKI = window.SKI = window.SKI || {};
   const WMO = c => c >= 95 ? "Thunderstorm" : c >= 85 ? "Snow showers" : c >= 80 ? "Rain showers" : c >= 71 ? "Snow" : c >= 61 ? "Rain" : c >= 51 ? "Drizzle" : c >= 45 ? "Fog" : c >= 2 ? "Cloudy" : "Clear";
   const dayLabel = iso => new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
-  function snowChart(x) {
-    const fc = forecast?.[x.r.id];
+  /** Bar path with a rounded data end and a square baseline. */
+  const barPath = (x, y, w, base) => {
+    const r = Math.min(4, w / 2, base - y);
+    return `M${x},${base} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${base} Z`;
+  };
+
+  function forecastChart(x) {
+    const fc = data.forecast?.[x.r.id];
     if (!fc) return `<p class="source">${status.forecast === "error" ? "Snow forecast unavailable right now." : "Loading forecast…"}</p>`;
-    const days = fc.days, n = days.length;
-    const W = 460, H = 120, top = 14, bottom = 22, gap = 2;
+    const today = SKI.todayIso();
+    const days = fc.days.filter(d => d.date >= SKI.addDays(today, -14)); // last 2 weeks + forecast
+    const n = days.length;
+    const W = 460, H = 120, top = 14, bottom = 22, gap = 2, base = H - bottom;
     const bw = (W - gap * (n - 1)) / n;
     const maxSnow = Math.max(10, ...days.map(d => d.snow));
-    const y = v => (H - bottom) - (v / maxSnow) * (H - bottom - top);
-    const today = new Date().toISOString().slice(0, 10);
+    const y = v => base - (v / maxSnow) * (base - top);
     const trip = new Set(SKI.tripDates(state));
     const tripIdx = days.map((d, i) => trip.has(d.date) ? i : -1).filter(i => i >= 0);
-    let svg = `<svg class="snow-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily snowfall at mid-mountain, past 7 days and next 16 days">`;
+    let svg = `<svg class="snow-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily snowfall at mid-mountain, past 14 days and next 16 days">`;
     if (tripIdx.length) {
       const x0 = tripIdx[0] * (bw + gap) - gap / 2, x1 = tripIdx[tripIdx.length - 1] * (bw + gap) + bw + gap / 2;
-      svg += `<rect class="trip-band" x="${x0}" y="0" width="${x1 - x0}" height="${H - bottom}" rx="3"/>`;
-      svg += `<text x="${x0 + 4}" y="10">Your trip</text>`;
+      svg += `<rect class="trip-band" x="${x0}" y="0" width="${x1 - x0}" height="${base}" rx="3"/><text x="${x0 + 4}" y="10">Your trip</text>`;
     }
-    svg += `<line class="axis" x1="0" x2="${W}" y1="${H - bottom}" y2="${H - bottom}"/>`;
+    svg += `<line class="axis" x1="0" x2="${W}" y1="${base}" y2="${base}"/>`;
     days.forEach((d, i) => {
       const bx = i * (bw + gap);
-      if (d.snow > 0.2) {
-        const by = y(d.snow), h = (H - bottom) - by;
-        // rounded data-end only, square at baseline
-        const r = Math.min(4, bw / 2, h);
-        svg += `<path class="bar ${d.date < today ? "past" : ""}" d="M${bx},${H - bottom} V${by + r} Q${bx},${by} ${bx + r},${by} H${bx + bw - r} Q${bx + bw},${by} ${bx + bw},${by + r} V${H - bottom} Z"/>`;
-      }
-      if (d.rain > 3 && d.tmax > 2) svg += `<circle class="rain" cx="${bx + bw / 2}" cy="${H - bottom - 5}" r="2.5"/>`;
+      if (d.snow > 0.2) svg += `<path class="bar ${d.date < today ? "past" : ""}" d="${barPath(bx, y(d.snow), bw, base)}"/>`;
+      if (d.rain > 3 && d.tmax > 2) svg += `<circle class="rain" cx="${bx + bw / 2}" cy="${base - 5}" r="2.5"/>`;
       const dt = new Date(d.date + "T12:00:00Z");
-      if (dt.getUTCDay() === 1 || i === 0) svg += `<text x="${bx}" y="${H - 6}">${dt.getUTCDate()}/${dt.getUTCMonth() + 1}</text>`;
-      if (d.date === today) svg += `<text x="${bx}" y="${H - bottom + 11}" font-weight="700">▲</text>`;
+      if (dt.getUTCDay() === 1) svg += `<text x="${bx}" y="${H - 6}">${dt.getUTCDate()}/${dt.getUTCMonth() + 1}</text>`;
+      if (d.date === today) svg += `<text x="${bx}" y="${base + 11}" font-weight="700">▲</text>`;
       const tip = `${dayLabel(d.date)}${d.date < today ? " (observed)" : ""}: ${d.snow.toFixed(0)} cm snow${d.rain > 0.5 ? `, ${d.rain.toFixed(0)} mm rain` : ""}, ${Math.round(d.tmin)}° to ${Math.round(d.tmax)}°C, wind up to ${Math.round(d.wind)} km/h, ${WMO(d.code)}`;
       svg += `<rect class="hit" x="${bx - gap / 2}" y="0" width="${bw + gap}" height="${H}" tabindex="0" data-tip="${esc(tip)}"/>`;
     });
     svg += `</svg>`;
-    const rows = days.map(d => `<tr><td>${dayLabel(d.date)}</td><td class="num">${d.snow.toFixed(1)}</td><td class="num">${d.rain.toFixed(1)}</td><td class="num">${Math.round(d.tmin)}…${Math.round(d.tmax)}</td></tr>`).join("");
+    const table = days.map(d => `<tr><td>${dayLabel(d.date)}</td><td class="num">${d.snow.toFixed(1)}</td><td class="num">${d.rain.toFixed(1)}</td><td class="num">${Math.round(d.tmin)}…${Math.round(d.tmax)}</td></tr>`).join("");
     return `${svg}
-      <div class="snow-legend"><span><i style="background:var(--seq-2)"></i>Past 7 days</span><span><i style="background:var(--blue)"></i>Forecast</span><span><i style="background:var(--ink-soft);border-radius:50%"></i>Rain likely</span><span>▲ today</span></div>
-      <details><summary>Show as table</summary><table class="tbl"><thead><tr><th>Day</th><th class="num">Snow cm</th><th class="num">Rain mm</th><th class="num">°C</th></tr></thead><tbody>${rows}</tbody></table></details>
-      <p class="source">Open-Meteo forecast at ${Math.round((x.r.base + x.r.top) / 2)} m. Model snow depth: ${x.depth != null ? x.depth + " cm" : "n/a"}. Models often miss piste snow made by snow cannons and grooming.</p>`;
+      <div class="snow-legend"><span><i style="background:var(--seq-2)"></i>Past 14 days</span><span><i style="background:var(--blue)"></i>Forecast</span><span><i style="background:var(--ink-soft);border-radius:50%"></i>Rain likely</span><span>▲ today</span></div>
+      <details><summary>Show as table</summary><table class="tbl"><thead><tr><th>Day</th><th class="num">Snow cm</th><th class="num">Rain mm</th><th class="num">°C</th></tr></thead><tbody>${table}</tbody></table></details>
+      <p class="source">Open-Meteo forecast at ${Math.round((x.r.base + x.r.top) / 2)} m. Model snow depth now: ${x.depth != null ? x.depth + " cm" : "n/a"}. Snow in the last 60 days: ${x.last60 != null ? Math.round(x.last60) + " cm" : "n/a"}. Models don't count machine-made snow.</p>`;
+  }
+
+  function pastWintersChart(x) {
+    if (!x.past) {
+      return `<p class="source">${status.history === "error" ? "Past-winter data is unavailable right now. Certainty uses the typical snow for the month instead." :
+        status.history === "loading" || !data.history ? "Loading the last 10 winters…" : "No past-winter data for these dates."}</p>`;
+    }
+    const { years, good, n, medianDepth, medianRecent } = x.past;
+    const W = 460, H = 130, top = 12, bottom = 26, gap = 6, base = H - bottom;
+    const bw = (W - gap * (n - 1)) / n;
+    const max = Math.max(SKI.GOOD_DEPTH * 2, ...years.map(y => y.depth));
+    const y = v => base - (v / max) * (base - top);
+    const tallest = Math.max(...years.map(z => z.depth));
+    let svg = `<svg class="snow-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Natural snow depth on these dates in each of the last ${n} winters">`;
+    svg += `<line class="axis" x1="0" x2="${W}" y1="${base}" y2="${base}"/>`;
+    svg += `<line class="threshold" x1="0" x2="${W}" y1="${y(SKI.GOOD_DEPTH)}" y2="${y(SKI.GOOD_DEPTH)}"/><text x="${W}" y="${y(SKI.GOOD_DEPTH) - 3}" text-anchor="end">${SKI.GOOD_DEPTH} cm, enough to ski</text>`;
+    years.forEach((w, i) => {
+      const bx = i * (bw + gap);
+      if (w.depth > 0.5) svg += `<path class="bar ${w.good ? "" : "weak"}" d="${barPath(bx, y(w.depth), bw, base)}"/>`;
+      svg += `<text x="${bx + bw / 2}" y="${H - 10}" text-anchor="middle">${w.winter}</text>`;
+      if (i === years.length - 1 || w.depth === tallest || w === x.past.worst) {
+        svg += `<text x="${bx + bw / 2}" y="${Math.max(9, y(w.depth) - 3)}" text-anchor="middle">${Math.round(w.depth)}</text>`;
+      }
+      const tip = `Winter ${w.winter}: about ${Math.round(w.depth)} cm of natural snow on these dates, and ${Math.round(w.recent)} cm of new snow in the 2 weeks before and during them. ${w.good ? "Enough to ski." : "Too thin without snowmaking."}`;
+      svg += `<rect class="hit" x="${bx - gap / 2}" y="0" width="${bw + gap}" height="${H}" tabindex="0" data-tip="${esc(tip)}"/>`;
+    });
+    svg += `</svg>`;
+    const table = years.map(w => `<tr><td>${w.winter}</td><td class="num">${Math.round(w.depth)}</td><td class="num">${Math.round(w.recent)}</td><td>${w.good ? "Enough to ski" : "Too thin"}</td></tr>`).join("");
+    return `<p class="verdict"><b>${good} of ${n}</b> past winters had a skiable natural base (${SKI.GOOD_DEPTH} cm or more) on these dates. In a typical winter it was about ${Math.round(medianDepth)} cm, with ${Math.round(medianRecent)} cm of new snow in the 2 weeks before. Snowmaking here is ${x.r.snowmaking}, which can cover the bad years.</p>
+      ${svg}
+      <div class="snow-legend"><span><i style="background:var(--blue)"></i>Enough to ski</span><span><i style="background:var(--seq-2)"></i>Too thin</span><span>Bars show modelled natural snow depth, in cm</span></div>
+      <details><summary>Show as table</summary><table class="tbl"><thead><tr><th>Winter</th><th class="num">Depth, cm</th><th class="num">New snow, cm</th><th>Verdict</th></tr></thead><tbody>${table}</tbody></table></details>
+      <p class="source">Modelled from ERA5 reanalysis (Open-Meteo archive) at ${Math.round((x.r.base + x.r.top) / 2)} m: snow builds up from cold-day precipitation and melts on warm days. It's coarse, so use it to compare resorts and winters, not as exact depths.</p>`;
   }
 
   function renderTicket() {
@@ -326,17 +483,26 @@ var SKI = window.SKI = window.SKI || {};
     selectedId = x.r.id;
     const r = x.r;
     const nights = Math.max(0, state.days - 1);
-    const drives = x.drives.map(d => `<tr><td>${esc(d.name)}</td><td>${esc(d.from)}</td>
-      <td class="num">${d.hours != null ? fmtH(d.hours) : "–"}</td><td class="num">${d.km != null ? Math.round(d.km) + " km" : "–"}</td>
-      <td class="num">${d.fuel != null ? eur(d.fuel) : "–"}</td></tr>`).join("");
+    const meta = rows.meta;
+
+    const carRows = x.cars.map(c => `<tr><td>${esc(c.label)}</td><td>${esc(c.ready ? c.pickupOrder.join(", then ") : "–")}</td>
+      <td class="num">${c.ready ? fmtH(c.hours) : "–"}</td><td class="num">${c.ready ? Math.round(c.km) + " km" : "–"}</td>
+      <td class="num">${c.ready ? eur(c.cost) : "–"}</td></tr>`).join("");
+    const personRows = x.drives.map(d => `<tr><td>${esc(d.name)}${d.driver ? " (driving)" : ""}</td><td>${esc(d.car)}</td>
+      <td class="num">${d.hours != null ? fmtH(d.hours) : "–"}</td><td class="num">${d.fuel != null ? eur(d.fuel) : "–"}</td></tr>`).join("");
     const parts = WEIGHTS.map(([k, label]) => {
       const v = Math.round(x.parts[k] * 100), off = state.weights[k] === 0;
       return `<div class="part ${off ? "off" : ""}"><span>${label}</span><span class="track"><span class="fill" style="width:${v}%"></span></span><span class="val">${v}</span></div>`;
     }).join("");
     const warn = [];
     if (!x.open) warn.push("This resort is usually closed in that month.");
-    if (x.tooFar) warn.push(`Someone would drive more than your ${state.maxDrive}h limit.`);
+    if (x.tooFar) warn.push(`One car would drive more than your ${state.maxDrive}h limit.`);
     if (x.crowdReasons.length) warn.push(`Busy dates: ${x.crowdReasons.join(", ")}.`);
+
+    const forecastIntro = meta.beyondForecast
+      ? `<p class="beyond">Your trip starts ${SKI.daysBetween(meta.forecastEnd, state.start)} days after the forecast ends, so this chart can't show your dates yet. It shows the latest forecast and recent snow, which is building the base you'll ski on. Live forecasts reach your first day on ${SKI.longDate(meta.forecastFrom)}.</p>`
+      : "";
+
     t.innerHTML = `
       <div class="stub"><span class="big">${x.score}</span><span class="of">of 100</span><span class="flag">${REGION_NAMES[SKI.regionGroup(r)]}</span></div>
       <div class="ticket-body">
@@ -344,28 +510,38 @@ var SKI = window.SKI = window.SKI || {};
         <p class="where">${esc(r.area)}</p>
         <ul class="specs">
           <li><b>${r.km}</b>km of pistes</li><li><b>${r.lifts}</b>lifts</li>
-          <li><b>${r.base}–${r.top}</b>m</li><li><b>${"★".repeat(Math.floor(r.quality))}${r.quality % 1 ? "½" : ""}</b>our rating</li>
+          <li><b>${r.base}–${r.top}</b>m</li><li><b>${r.rating.toFixed(1)}</b>of 5, rating</li>
         </ul>
+        <p class="source">${r.external
+          ? `Rating blends Skiresort.info (${r.external.parts
+              ? `rated by area and weighted by km of pistes: ${r.external.parts.map(p => `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a> ${p.stars} (${p.km} km, ${p.kind === "test" ? "on-site test" : "facts only"})`).join(", ")}, so ${r.external.stars.toFixed(2)}`
+              : `<a href="${esc(r.external.url)}" target="_blank" rel="noopener">${r.external.stars}</a> of 5, ${r.external.kind === "test" ? "from an on-site test" : "from facts only, no on-site test"}`}; same scale for every resort worldwide) with our own ${r.quality}, weighted ${Math.round(r.external.weight * 100)} to ${Math.round((1 - r.external.weight) * 100)}.${r.external.note ? " " + esc(r.external.note) : ""}`
+          : `Our own rating; Skiresort.info has no score for this resort.`}</p>
         <p class="notes">${esc(r.notes)}</p>
         ${warn.map(w => `<p class="warn-line">${esc(w)}</p>`).join("")}
 
         <h3>Why it scores ${x.score}</h3>
         <div class="parts">${parts}</div>
 
-        <h3>Snow around your dates</h3>
-        ${snowChart(x)}
+        <h3>How reliable is the snow on these dates?</h3>
+        ${pastWintersChart(x)}
+
+        <h3>${meta.beyondForecast ? "Latest forecast" : "Snow around your dates"}</h3>
+        ${forecastIntro}
+        ${forecastChart(x)}
 
         <h3>Getting there</h3>
-        ${x.drives.length ? `<table class="tbl"><thead><tr><th>Who</th><th>From</th><th class="num">Drive</th><th class="num">Distance</th><th class="num">Car share, return</th></tr></thead><tbody>${drives}</tbody></table>
-        <p class="source">Drive times come from OSRM, using OpenStreetMap road data. They assume no traffic and clear roads.${r.routeLat ? " Times go to the train station at Queralbs." : ""}</p>` : `<p class="source">Add home towns to see real drive times.</p>`}
+        ${x.cars.length ? `<table class="tbl"><thead><tr><th>Car</th><th>Route</th><th class="num">At the wheel</th><th class="num">One way</th><th class="num">Car cost, return</th></tr></thead><tbody>${carRows}</tbody></table>
+        <table class="tbl tbl-gap"><thead><tr><th>Who</th><th>Car</th><th class="num">Time in car</th><th class="num">Their share</th></tr></thead><tbody>${personRows}</tbody></table>
+        <p class="source">Every leg is routed by OSRM on OpenStreetMap roads, from the driver's home through each pickup in the fastest order. Times assume no traffic and clear roads.${r.routeLat ? " Routes end at the train station in Queralbs." : ""}</p>` : `<p class="source">Add home towns to see real drive times.</p>`}
 
         <h3>Cost per person</h3>
         <table class="tbl"><tbody>
-          <tr><td>Lift pass, ${state.days} day${state.days > 1 ? "s" : ""} at about ${eur(r.pass)}</td><td class="num">${eur(x.cost.lift)}</td></tr>
+          <tr><td>Lift pass, ${state.days} day${state.days > 1 ? "s" : ""} at ${x.cost.liftEstimated ? `about ${eur(x.cost.dayPass)}, a stand-in: this resort hasn't published a price` : `${(r.pass % 1 ? r.pass.toFixed(2).replace(".", ",") : r.pass) + " €"}${{ online: " online", window: " at the ticket office", from: " (from, varies by date)", high: " (high season)", train: " incl. rack railway" }[r.price.kind] || ""}`}</td><td class="num">${eur(x.cost.lift)}</td></tr>
           <tr><td>Lodging, ${nights} night${nights === 1 ? "" : "s"} at about ${eur(r.lodging)} in a shared apartment</td><td class="num">${eur(x.cost.lodging)}</td></tr>
-          <tr><td>Fuel and car, group average</td><td class="num">${x.routesReady ? eur(x.cost.travel) : "–"}</td></tr>
+          <tr><td>Car, group average</td><td class="num">${x.routesReady ? eur(x.cost.travel) : "–"}</td></tr>
         </tbody><tfoot><tr><td>Total, about</td><td class="num">${eur(x.cost.total)}</td></tr></tfoot></table>
-        <p class="source">Window prices for the 2025/26 season. Buying online is usually cheaper. Tolls aren't included. <a href="${esc(r.url)}" target="_blank" rel="noopener">Check current prices on the resort's site</a></p>
+        <p class="source ${r.price.verified ? "" : "price-flag"}">${r.price.verified ? `Official ${esc(r.price.season)} price.` : r.pass == null ? "No published price found." : `Not confirmed by the resort: ${esc(r.price.season)} figure from another source.`} ${esc(r.price.note || "")} <a href="${esc(r.price.src)}" target="_blank" rel="noopener">Price source</a>. Tolls aren't included.</p>
       </div>`;
   }
 
@@ -401,22 +577,26 @@ var SKI = window.SKI = window.SKI || {};
   });
 
   function renderTripLine() {
-    const n = state.friends.length;
+    const n = state.friends.length, c = state.cars.length;
     const end = SKI.addDays(state.start, state.days - 1);
-    $("#tripLine").textContent = `${state.days} ski day${state.days > 1 ? "s" : ""}, ${dayLabel(state.start)}${state.days > 1 ? " to " + dayLabel(end) : ""}, ${n} ${n === 1 ? "person" : "people"}`;
+    $("#tripLine").textContent = `${state.days} ski day${state.days > 1 ? "s" : ""}, ${dayLabel(state.start)}${state.days > 1 ? " to " + dayLabel(end) : ""}, ${n} ${n === 1 ? "person" : "people"} in ${c} car${c === 1 ? "" : "s"}`;
   }
 
   function render() {
-    rows = SKI.evaluate(state, drive, forecast);
+    rows = SKI.evaluate(state, data);
     renderStatus(); renderTripLine(); renderAdvisor(); renderRanking(); renderTicket(); renderMap();
   }
 
   // ---------- boot ----------
+  tidyCars();
   initControls();
   initMap();
   renderFriends();
+  renderCars();
+  renderDates();
   render();
   loadForecast();
+  loadHistory();
   loadRoutes().then(fitMap);
   if (location.hash.startsWith("#plan=")) { save(); history.replaceState(null, "", location.pathname); }
 })();

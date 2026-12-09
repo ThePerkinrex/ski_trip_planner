@@ -1,105 +1,212 @@
-// Turns resort data + live routes + forecast into comparable 0..1 component scores and a 0..100 total.
+// Turns resort data + live routes + forecast + past winters into comparable 0..1 component scores
+// and a 0..100 total.
 var SKI = window.SKI = window.SKI || {};
 
 const clamp01 = x => Math.max(0, Math.min(1, x));
 const isoDay = d => d.toISOString().slice(0, 10);
 const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return isoDay(d); };
+const daysBetween = (a, b) => Math.round((new Date(b + "T12:00:00Z") - new Date(a + "T12:00:00Z")) / 86400000);
+const median = xs => { const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
 SKI.addDays = addDays;
+SKI.daysBetween = daysBetween;
+SKI.todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 SKI.tripDates = state => Array.from({ length: state.days }, (_, i) => addDays(state.start, i));
 SKI.originKey = p => `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`;
 SKI.regionGroup = r => (r.region === "alps" ? "alps" : r.country);
+SKI.FORECAST_DAYS = 16;
+
+/** €/km for a car, from either a flat rate or fuel price × consumption. */
+SKI.carRate = c => (c.mode === "fuel" ? (c.fuelPrice * c.consumption) / 100 : c.perKm);
+SKI.carLabel = (c, friends) => {
+  const d = friends.find(f => f.id === c.driver);
+  return c.name || (d?.name ? `${d.name}'s car` : "Car");
+};
 
 function inSeason(r, month) {
   const [from, to] = r.season; // wraps over new year, e.g. [12, 4]
   return from <= to ? month >= from && month <= to : month >= from || month <= to;
 }
 
-/** Long-run likelihood of good snow for this resort in the trip's month (0..1). */
-function reliability(r, month) {
+/** Fallback long-run snow likelihood when past-winter data isn't available (0..1). */
+function monthReliability(r, month) {
   const curve = SKI.MONTH_CURVE[r.region][month] ?? 0;
   const altitude = r.region === "sierra-nevada" ? 1 : clamp01(0.4 + (r.top - 1800) / 1000);
   return curve * altitude;
 }
 
-/** Crowd pressure for each trip day: weekends plus holiday periods. Returns { score, reasons }. */
-function crowds(r, dates) {
-  const reasons = new Set();
-  let total = 0;
-  for (const date of dates) {
-    const dow = new Date(date + "T12:00:00Z").getUTCDay();
-    let p = dow === 6 ? 0.55 : dow === 0 ? 0.4 : 0;
-    for (const b of SKI.BUSY_PERIODS) {
-      if (date < b.from || date > b.to) continue;
-      const applies = b.regions === "all" ? r.region !== "alps" : b.countries ? b.countries.includes(r.country) : b.ids?.includes(r.id);
-      if (applies) { p = Math.max(p, b.level); reasons.add(b.label); }
+/** Median published day price in the resort's country, used only when its own price isn't published. */
+function fallbackPass(r) {
+  const known = SKI.RESORTS.filter(x => x.country === r.country && x.region !== "alps" && x.pass != null).map(x => x.pass);
+  return median(known);
+}
+
+const SNOWMAKING_COVER = { high: 0.45, medium: 0.25, low: 0.05 };
+
+// Natural snow depth (cm, modelled at mid-mountain) that counts as a skiable base on groomed runs.
+SKI.GOOD_DEPTH = 40;
+
+/**
+ * How the trip's calendar dates went in each of the last 10 winters.
+ * For each winter: the thinnest natural snow depth during the trip ("depth") and the snow that fell
+ * in the 2 weeks before and during it ("recent").
+ */
+SKI.pastWinters = function (history, resortId, start, days) {
+  const series = history?.byResort?.[resortId];
+  if (!series?.depth) return null;
+  const m = Number(start.slice(5, 7));
+  const seasonYear = Number(start.slice(0, 4)) - (m >= 11 ? 0 : 1);
+  const idx = daysBetween(`${seasonYear}-${history.startMonthDay}`, start); // day of winter the trip starts on
+  if (idx < 0 || idx + days > history.days) return null;
+  const years = history.winters.map((w, i) => {
+    const snow = series.snow[i], depthDays = series.depth[i];
+    const recent = snow.slice(Math.max(0, idx - 14), idx + days).reduce((x, y) => x + y, 0);
+    const depth = Math.min(...depthDays.slice(idx, idx + days));
+    return { winter: `${w}/${String(w + 1).slice(2)}`, depth, recent, good: depth >= SKI.GOOD_DEPTH };
+  });
+  const good = years.filter(y => y.good).length;
+  const worst = years.reduce((a, b) => (b.depth < a.depth ? b : a));
+  return {
+    years, good, n: years.length,
+    medianDepth: median(years.map(y => y.depth)),
+    medianRecent: median(years.map(y => y.recent)),
+    worst,
+  };
+};
+
+/** Car route for one resort: driver's home, then pickups in the fastest order, then the resort. */
+function carRoute(car, members, drive, legs, resortId) {
+  const located = members.filter(f => f.place);
+  if (!located.length) return null;
+  const driver = located.find(f => f.id === car.driver) || located[0];
+  const dKey = SKI.originKey(driver.place);
+  const stops = [...new Set(located.map(f => SKI.originKey(f.place)).filter(k => k !== dKey))];
+
+  const perms = a => (a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [x, ...p])));
+  let best = null;
+  for (const order of perms(stops)) {
+    const path = [dKey, ...order];
+    const legsUsed = [];
+    let ok = true;
+    for (let i = 0; i < path.length - 1; i++) {
+      const leg = legs?.[path[i]]?.[path[i + 1]];
+      if (!leg) { ok = false; break; }
+      legsUsed.push(leg);
     }
-    total += p;
+    const last = drive?.[path[path.length - 1]]?.[resortId];
+    if (!ok || !last) continue;
+    legsUsed.push(last);
+    const hours = legsUsed.reduce((s, l) => s + l.hours, 0);
+    if (!best || hours < best.hours) best = { path, legsUsed, hours, km: legsUsed.reduce((s, l) => s + l.km, 0) };
   }
-  return { score: 1 - total / dates.length, reasons: [...reasons] };
+  if (!best) return { driver, members: located, ready: false };
+
+  // time each person spends in the car: from their pickup to the resort
+  const fromStop = best.path.map((_, i) => best.legsUsed.slice(i).reduce((s, l) => s + l.hours, 0));
+  const onboard = new Map(located.map(f => [f.id, fromStop[best.path.indexOf(SKI.originKey(f.place))]]));
+  const rate = SKI.carRate(car);
+  const cost = 2 * best.km * rate; // there and back on the same roads
+  const pickupOrder = best.path.map(k => located.filter(f => SKI.originKey(f.place) === k).map(f => f.name || "Friend").join(" + "));
+  return { driver, members: located, ready: true, hours: best.hours, km: best.km, rate, cost, perPerson: cost / located.length, onboard, pickupOrder };
 }
 
 /**
  * Evaluate every resort for the current state.
- * drive: output of SKI.getDriveMatrix (may be null while loading), forecast: SKI.getForecasts (may be null).
+ * data: { drive, legs, forecast, history }, any of which may be null while loading.
  */
-SKI.evaluate = function (state, drive, forecast) {
+SKI.evaluate = function (state, data) {
+  const { drive, legs, forecast, history } = data;
   const dates = SKI.tripDates(state);
+  const last = dates[dates.length - 1];
   const month = Number(state.start.slice(5, 7));
   const nights = Math.max(0, state.days - 1);
-  const friends = state.friends.filter(f => f.place);
+  const today = SKI.todayIso();
+  const forecastEnd = addDays(today, SKI.FORECAST_DAYS - 1);
+  const located = state.friends.filter(f => f.place);
 
   const rows = SKI.RESORTS.filter(r => state.regions[SKI.regionGroup(r)]).map(r => {
-    // ---- driving (real routes only; null if not loaded or unroutable) ----
-    const drives = friends.map(f => {
-      const cell = drive?.[SKI.originKey(f.place)]?.[r.id];
-      return { name: f.name || "Friend", from: f.place.name, hours: cell?.hours ?? null, km: cell?.km ?? null };
+    // ---- driving: real routes, car by car ----
+    const cars = state.cars.map(c => {
+      const members = state.friends.filter(f => f.car === c.id);
+      const route = carRoute(c, members, drive, legs, r.id);
+      return route && { car: c, label: SKI.carLabel(c, state.friends), ...route };
+    }).filter(Boolean);
+    const routesReady = located.length > 0 && cars.length > 0 && cars.every(c => c.ready);
+    const drives = located.map(f => {
+      const c = cars.find(x => x.members.includes(f));
+      return {
+        name: f.name || "Friend", from: f.place.name, car: c?.label ?? "No car",
+        hours: c?.ready ? c.onboard.get(f.id) : null, fuel: c?.ready ? c.perPerson : null, driver: c?.driver === f,
+      };
     });
-    const known = drives.filter(d => d.hours != null);
-    const routesReady = friends.length > 0 && known.length === friends.length;
-    const avgH = known.length ? known.reduce((s, d) => s + d.hours, 0) / known.length : null;
-    const maxH = known.length ? Math.max(...known.map(d => d.hours)) : null;
+    const maxH = routesReady ? Math.max(...cars.map(c => c.hours)) : null;
+    const avgH = routesReady ? drives.reduce((s, d) => s + d.hours, 0) / drives.length : null;
     const driveScore = routesReady ? 1 - clamp01((0.6 * avgH + 0.4 * maxH - 1.5) / 7.5) : 0.5;
 
     // ---- cost per person ----
-    const fuelEach = known.map(d => (2 * d.km * state.costPerKm) / state.perCar);
-    const travel = fuelEach.length ? fuelEach.reduce((a, b) => a + b, 0) / fuelEach.length : 0;
-    const cost = { lift: r.pass * state.days, lodging: r.lodging * nights, travel, total: 0 };
+    const travel = routesReady ? drives.reduce((s, d) => s + d.fuel, 0) / drives.length : 0;
+    // Unpublished prices: compare using the median of the same country's known prices, and say so.
+    const dayPass = r.pass ?? fallbackPass(r);
+    const cost = { lift: dayPass * state.days, lodging: r.lodging * nights, travel, liftEstimated: r.pass == null, dayPass };
     cost.total = cost.lift + cost.lodging + cost.travel;
-    drives.forEach((d, i) => { d.fuel = d.km != null ? (2 * d.km * state.costPerKm) / state.perCar : null; });
 
-    // ---- snow ----
-    const rel = reliability(r, month);
+    // ---- snow certainty: how often these dates had good snow in past winters ----
+    const past = SKI.pastWinters(history, r.id, state.start, state.days);
+    const natural = past ? past.good / past.n : monthReliability(r, month);
+    const certainty = 1 - (1 - natural) * (1 - SNOWMAKING_COVER[r.snowmaking]);
+
+    // ---- snow amount: live forecast when the dates are close, typical amounts when they're not ----
     const fc = forecast?.[r.id];
-    const windowStart = addDays(state.start, -5);
-    const last = dates[dates.length - 1];
-    let fresh = null, tripSnow = null, rainDays = 0, coverage = 0, depth = fc?.depthCm ?? null;
+    let fresh = null, tripSnow = null, rainDays = 0, coverage = 0, last60 = null;
+    const depth = fc?.depthCm ?? null;
     if (fc) {
-      const inRange = fc.days.filter(d => d.date >= windowStart && d.date <= last);
+      const inRange = fc.days.filter(d => d.date >= addDays(state.start, -5) && d.date <= last);
       const tripDays = fc.days.filter(d => d.date >= state.start && d.date <= last);
       coverage = tripDays.length / dates.length;
       if (inRange.length) fresh = inRange.reduce((s, d) => s + d.snow, 0);
       if (tripDays.length) tripSnow = tripDays.reduce((s, d) => s + d.snow, 0);
       rainDays = tripDays.filter(d => d.rain > 3 && d.tmax > 2).length;
+      last60 = fc.days.filter(d => d.date < today).reduce((s, d) => s + d.snow, 0);
     }
-    let snowScore = rel;
-    if (fc && (coverage > 0 || fresh != null)) {
-      const live = 0.3 * clamp01((depth ?? 0) / 120) + 0.4 * clamp01((fresh ?? 0) / 40) + 0.3 * rel - 0.12 * rainDays;
-      const w = Math.max(coverage, fresh != null ? 0.5 : 0);
-      snowScore = clamp01(live * w + rel * (1 - w));
+    const typical = past ? 0.65 * clamp01(past.medianDepth / 100) + 0.35 * clamp01(past.medianRecent / 40) : natural;
+    let amount = typical;
+    if (fc && fresh != null) {
+      const live = clamp01(0.3 * clamp01((depth ?? 0) / 120) + 0.45 * clamp01(fresh / 40) + 0.25 * typical - 0.12 * rainDays);
+      const w = Math.max(coverage, 0.5);
+      amount = live * w + typical * (1 - w);
+    } else if (last60 != null) {
+      // dates beyond the forecast: what has already fallen this season still builds the base
+      amount = 0.75 * typical + 0.25 * clamp01(last60 / 100);
     }
     const open = inSeason(r, month);
-    if (!open) snowScore *= 0.3;
+    const closedFactor = open ? 1 : 0.3;
 
     // ---- terrain ----
-    const terrainScore = 0.55 * (r.quality / 5) + 0.45 * clamp01(Math.sqrt(r.km / 250));
+    // rating: Skiresort.info blended with ours. Real ratings span about 2–5 stars, so stretch that range.
+    const terrainScore = 0.55 * clamp01((r.rating - 2) / 3) + 0.45 * clamp01(Math.sqrt(r.km / 250));
 
-    const crowd = crowds(r, dates);
+    // ---- crowds ----
+    const reasons = new Set();
+    let pressure = 0;
+    for (const date of dates) {
+      const dow = new Date(date + "T12:00:00Z").getUTCDay();
+      let p = dow === 6 ? 0.55 : dow === 0 ? 0.4 : 0;
+      for (const b of SKI.BUSY_PERIODS) {
+        if (date < b.from || date > b.to) continue;
+        const applies = b.regions === "all" ? r.region !== "alps" : b.countries ? b.countries.includes(r.country) : b.ids?.includes(r.id);
+        if (applies) { p = Math.max(p, b.level); reasons.add(b.label); }
+      }
+      pressure += p;
+    }
 
     return {
-      r, drives, avgH, maxH, routesReady, cost, open, rel, fresh, tripSnow, depth, rainDays, coverage,
-      crowdReasons: crowd.reasons,
-      parts: { snow: snowScore, drive: driveScore, cost: 0, terrain: terrainScore, crowds: crowd.score },
+      r, cars, drives, avgH, maxH, routesReady, cost, open, fresh, tripSnow, depth, rainDays, coverage, last60,
+      past, natural, certainty,
+      crowdReasons: [...reasons],
+      parts: {
+        snow: amount * closedFactor, certainty: certainty * closedFactor, drive: driveScore,
+        cost: 0, terrain: terrainScore, crowds: 1 - pressure / dates.length,
+      },
       tooFar: routesReady && maxH > state.maxDrive,
     };
   });
@@ -113,8 +220,9 @@ SKI.evaluate = function (state, drive, forecast) {
   const w = state.weights;
   const wsum = Object.values(w).reduce((a, b) => a + b, 0) || 1;
   rows.forEach(x => {
-    x.score = Math.round((100 * Object.keys(w).reduce((s, k) => s + w[k] * x.parts[k], 0)) / wsum);
+    x.score = Math.round((100 * Object.keys(w).reduce((s, k) => s + w[k] * (x.parts[k] ?? 0), 0)) / wsum);
   });
   rows.sort((a, b) => (a.tooFar - b.tooFar) || (b.score - a.score));
+  rows.meta = { forecastEnd, beyondForecast: state.start > forecastEnd, forecastFrom: addDays(state.start, -(SKI.FORECAST_DAYS - 1)) };
   return rows;
 };

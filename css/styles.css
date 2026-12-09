@@ -95,6 +95,29 @@ button, input { font: inherit; color: inherit; }
 .suggest button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 0.35rem 0.6rem; cursor: pointer; font-size: 0.875rem; }
 .suggest button:hover, .suggest button:focus-visible { background: var(--blue-soft); }
 
+.friend-car { grid-column: 2 / 3; display: flex; align-items: center; gap: 0.4rem; font-size: 0.84rem; color: var(--ink-soft); }
+.friend-car select, .field select {
+  border: 1px solid var(--rule); border-radius: 3px; padding: 0.3rem 0.4rem; background: var(--ground); color: var(--ink); min-width: 0; flex: 1;
+}
+.friends li + li { border-top: 1px solid var(--rule); padding-top: 0.6rem; }
+.hint { font-size: 0.82rem; color: var(--ink-soft); margin: 0.1rem 0 0.4rem; max-width: 60ch; }
+
+/* cars: each one framed like a lift-line ticket barrier */
+.cars { display: grid; gap: 0.8rem; margin-bottom: 0.75rem; }
+.car { border: 1px solid var(--rule); border-left: 4px solid var(--ink); border-radius: 3px; padding: 0.6rem 0.75rem 0.3rem; background: var(--ground); }
+.car-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.4rem; }
+.car-head h3 { font-size: 1.15rem; }
+.seats { font-size: 0.82rem; color: var(--ink-soft); }
+.seats.over { color: var(--red); font-weight: 600; }
+.car-members { font-size: 0.84rem; color: var(--ink-soft); margin: -0.2rem 0 0.5rem; }
+.car .field input, .car .field select { background: var(--paper); }
+.seg { display: inline-flex; border: 1px solid var(--ink); border-radius: 3px; overflow: hidden; margin-bottom: 0.6rem; font-size: 0.86rem; }
+.seg label { position: relative; padding: 0.25rem 0.7rem; cursor: pointer; }
+.seg label + label { border-left: 1px solid var(--ink); }
+.seg input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.seg label:has(input:checked) { background: var(--ink); color: var(--paper); }
+.seg label:has(input:focus-visible) { outline: 2px solid var(--red); outline-offset: -3px; }
+
 /* weights */
 .weights { display: grid; gap: 0.55rem; }
 .weight { display: grid; grid-template-columns: 7.5rem 1fr 1.2rem; align-items: center; gap: 0.6rem; font-size: 0.92rem; }
@@ -201,9 +224,15 @@ button, input { font: inherit; color: inherit; }
 .snow-chart { width: 100%; height: auto; display: block; overflow: visible; }
 .snow-chart .trip-band { fill: var(--blue-soft); }
 .snow-chart .bar { fill: var(--blue); }
-.snow-chart .bar.past { fill: var(--seq-2); }
+.snow-chart .bar.past, .snow-chart .bar.weak { fill: var(--seq-2); }
+.verdict { margin: 0 0 0.5rem; max-width: 64ch; }
+.verdict b { font-family: var(--display); font-size: 1.2rem; }
+.beyond { margin: 0 0 0.5rem; padding: 0.5rem 0.7rem; background: var(--blue-soft); border-radius: 3px; font-size: 0.9rem; max-width: 64ch; }
+.tbl-gap { margin-top: 0.75rem; }
+.price-flag { border-left: 3px solid var(--red); padding-left: 0.5rem; }
 .snow-chart .rain { fill: var(--ink-soft); }
 .snow-chart .axis { stroke: var(--rule); }
+.snow-chart .threshold { stroke: var(--ink-soft); stroke-dasharray: 3 3; }
 .snow-chart text { fill: var(--ink-soft); font: 500 10px var(--body); }
 .snow-chart .hit { fill: transparent; cursor: default; }
 .snow-chart .hit:hover, .snow-chart .hit:focus { fill: rgba(31, 95, 168, 0.08); outline: none; }
