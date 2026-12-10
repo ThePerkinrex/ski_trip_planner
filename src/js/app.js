@@ -541,19 +541,22 @@ var SKI = window.SKI = window.SKI || {};
       : "sh-x";
     return `<span class="shield ${cls}">${esc(ref)}</span>`;
   }
+  // who runs the toll, so its prices are easy to look up
+  const opChip = it => it.operator ? `<span class="toll-op" data-tip="${esc(t("tollOperator", { op: it.operator }))}">${esc(it.operator)}</span>` : "";
   function tollItem(it) {
     const price = `<span class="toll-price">${eur2(it.eur)}</span>`;
     if (it.how === "barrier") {
       const note = it.note ? `<span class="toll-detail">${esc(it.note)}</span>` : "";
       return `<li class="toll-item toll-${it.kind}">
         <span class="toll-ico">${icon(it.kind === "tunnel" ? "tunnel" : "booth")}</span>
-        <span class="toll-what"><span class="toll-name">${roadShield(it.road, it.motorway)}<b>${esc(it.name)}</b></span>${note}</span>${price}</li>`;
+        <span class="toll-what"><span class="toll-name">${roadShield(it.road, it.motorway)}<b>${esc(it.name)}</b>${opChip(it)}</span>${note}</span>${price}</li>`;
     }
     const signs = it.shields?.length ? it.shields.map(roadShield).join("") : `<b>${esc(it.name)}</b>`;
-    const detail = it.how === "average" ? t("tollAvg", { km: Math.round(it.km) }) : t("tollKm", { km: Math.round(it.km) });
+    const km = Math.round(it.km);
+    const detail = it.how === "average" ? t("tollAvg", { km }) : it.estimate ? t("tollKmEst", { km }) : t("tollKm", { km });
     return `<li class="toll-item toll-road">
       <span class="toll-ico">${icon("road")}</span>
-      <span class="toll-what"><span class="toll-name">${signs}</span><span class="toll-detail${it.how === "average" ? " is-est" : ""}">${esc(detail)}</span></span>${price}</li>`;
+      <span class="toll-what"><span class="toll-name">${signs}${opChip(it)}</span><span class="toll-detail${it.how === "average" || it.estimate ? " is-est" : ""}">${esc(detail)}</span></span>${price}</li>`;
   }
 
   // how far a stay is from the lifts: a short line with a car icon, or why we can't say yet
@@ -947,7 +950,7 @@ var SKI = window.SKI = window.SKI || {};
       <div class="cal-head" aria-hidden="true">${[...Array(7)].map((_, k) => `<span>${dateFmt(SKI.addDays(first, k), { weekday: "short" })}</span>`).join("")}</div>
       <div class="cal">${cells}</div>
       <div class="cal-legend"><span><i class="lvl-0"></i>${t("quiet")}</span><span><i class="lvl-1"></i>${t("someCrowds")}</span><span><i class="lvl-2"></i>${t("busy")}</span><span><i class="lvl-3"></i>${t("veryBusy")}</span><span><i class="in-trip-key"></i>${t("yourTrip")}</span></div>
-      <p class="hint">${t("calHint")}</p></div>`;
+      <p class="hint">${t("calHint")}</p>${(() => { const season = SKI.seasonOf(state.start), h = SKI.holidayNote(season); return h.estimated ? `<p class="hint">${esc(t("holidaysEstimated", { season, from: h.from }))}</p>` : ""; })()}</div>`;
   }
 
   // ---------- where to stay ----------
@@ -1045,6 +1048,7 @@ var SKI = window.SKI = window.SKI || {};
       if (L.guessed) liftLine += t(r.price.dynamic ? "liftDynNote" : "liftBusyNote");
     }
     if (L.factor < 0.995) liftLine += t("multiOff", { pct: Math.round((1 - L.factor) * 100) });
+    if (L.oldSeason) liftLine += t("liftOldSeason", { from: L.oldSeason, to: L.tripSeason });
     const lines = [];
     if (c.offer?.kind === "pack") {
       lines.push([offerText(c.offer), c.pack]);

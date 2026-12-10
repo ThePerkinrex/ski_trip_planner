@@ -131,8 +131,13 @@ async function tollRuns(a, b) {
       shape ??= decodePolyline6(leg.shape);
       const names = m.street_names || [];
       const ref = names.find(n => NATIONAL_REF.test(n)) || "";
-      if (!cur || (ref && cur.ref && ref !== cur.ref)) { cur = { ref, names: [], km: 0, pts: [] }; runs.push(cur); }
-      cur.ref ||= ref;
+      // which road this is: its national number, or failing that its European one (E 15 is the A9 and A7,
+      // E 713 the A49). A new road starts a new stretch, so each is priced at its own rate.
+      const road = ref || names.find(n => /^E ?\d/.test(n)) || "";
+      if (!cur || (road && cur.road && road !== cur.road && !(ref && !cur.ref && cur.names.includes(ref)))) {
+        cur = { ref, road, names: [], km: 0, pts: [] }; runs.push(cur);
+      }
+      cur.ref ||= ref; cur.road ||= road;
       names.forEach(n => { if (!cur.names.includes(n)) cur.names.push(n); });
       cur.km += m.length;
       for (let k = m.begin_shape_index; k <= m.end_shape_index; k++) cur.pts.push(shape[k]);
@@ -145,7 +150,8 @@ async function tollRuns(a, b) {
     return { ref: r.ref, names: r.names.slice(0, 4), km: Math.round(r.km * 10) / 10, pts };
   });
 }
-const tollKey = (fromKey, toKey) => `toll:${fromKey}>${toKey}`;
+// v2: one stretch per road (v1 merged consecutive toll roads into one)
+const tollKey = (fromKey, toKey) => `toll2:${fromKey}>${toKey}`;
 // read on every redraw, so keep parsed answers in memory too
 const tollMemo = new Map();
 SKI.cachedTolls = (fromKey, toKey) => {

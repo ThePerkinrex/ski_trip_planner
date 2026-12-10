@@ -303,6 +303,10 @@ var SKI = window.SKI = window.SKI || {};
     yourTrip: ["Your trip", "Vuestro viaje", "El vostre viatge"],
     saturday: ["Saturday", "Sábado", "Dissabte"], sunday: ["Sunday", "Domingo", "Diumenge"],
     bridgeMon: ["Puente: Monday before a holiday", "Puente: lunes antes de festivo", "Pont: dilluns abans de festiu"],
+    bridgeMid: ["Puente: working day between holidays", "Puente: día laborable entre festivos", "Pont: dia laborable entre festius"],
+    estimatedTag: [" (estimated)", " (estimado)", " (estimat)"],
+    liftOldSeason: [v => `. ${v.from} prices: ${v.to}'s aren't published yet, so we repeat them, calendar included`, v => `. Precios de la ${v.from}: los de la ${v.to} aún no se han publicado, así que repetimos estos, calendario incluido`, v => `. Preus de la ${v.from}: els de la ${v.to} encara no s'han publicat, així que repetim aquests, calendari inclòs`],
+    holidaysEstimated: [v => `Holidays for ${v.season} aren't all published yet: the ones marked "estimated" repeat ${v.from}'s, moved to this season's weekdays and Easter.`, v => `Los festivos de la ${v.season} aún no están todos publicados: los marcados como «estimado» repiten los de la ${v.from}, ajustados a los días de la semana y la Semana Santa de esta temporada.`, v => `Els festius de la ${v.season} encara no estan tots publicats: els marcats com a «estimat» repeteixen els de la ${v.from}, ajustats als dies de la setmana i la Setmana Santa d'aquesta temporada.`],
     bridgeFri: ["Puente: Friday after a holiday", "Puente: viernes después de festivo", "Pont: divendres després de festiu"],
 
     // offers
@@ -358,6 +362,8 @@ var SKI = window.SKI = window.SKI || {};
     tollsOneWay: ["Tolls each way", "Peajes por trayecto", "Peatges per trajecte"],
     tollAvg: ["{km} km at the country's average toll rate", "{km} km a la tarifa media del país", "{km} km a la tarifa mitjana del país"],
     tollKm: ["{km} km of motorway", "{km} km de autopista", "{km} km d'autopista"],
+    tollKmEst: ["{km} km of motorway, estimated rate", "{km} km de autopista, tarifa estimada", "{km} km d'autopista, tarifa estimada"],
+    tollOperator: ["Operated by {op}: look up its toll prices there.", "Lo gestiona {op}: consulta allí sus tarifas.", "El gestiona {op}: consulta-hi les tarifes."],
     tollEachWay: ["{e} each way", "{e} por trayecto", "{e} per trajecte"],
     tollRoad: ["Toll road", "Autopista de peaje", "Autopista de peatge"],
     noTollsOnRoute: ["No tolls on these routes.", "Estas rutas no tienen peajes.", "Aquestes rutes no tenen peatges."],

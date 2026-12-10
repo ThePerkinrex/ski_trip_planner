@@ -8,12 +8,17 @@
 //   because no published dates could be found; País Vasco centres set their own dates around a
 //   minimum range.
 //
-// Usage: node scripts/build-holidays.js [seasonStartYear]   e.g. 2026 for the 2026/27 season
+// - Several seasons can be built at once. Each records which parts are real ("ES-public", "FR-school"…);
+//   the page estimates the rest from the nearest season that has them (see SKI.holidaysFor).
+//
+// Usage: node scripts/build-holidays.js [seasonStartYear…]   e.g. 2026 2027 for 2026/27 and 2027/28
 const fs = require("fs");
 const path = require("path");
 
-const year = Number(process.argv[2]) || (new Date().getMonth() >= 5 ? new Date().getFullYear() : new Date().getFullYear() - 1);
-const from = `${year}-11-01`, to = `${year + 1}-05-31`;
+const thisSeason = new Date().getMonth() >= 5 ? new Date().getFullYear() : new Date().getFullYear() - 1;
+const years = process.argv.slice(2).map(Number).filter(Boolean);
+if (!years.length) years.push(thisSeason, thisSeason + 1);
+const label = y => `${y}/${String(y + 1).slice(2)}`;
 
 const T = "https://talent24h.okdiario.com/calendario-escolar-2026-2027-por-comunidades-con-las-fechas-de-navidad-semana-santa-y-final-de-las-clases/";
 const M = "https://www.micole.net/blog/educacion/calendario-escolar-espana-2026-2027-fechas-clave/";
@@ -71,7 +76,8 @@ const NAMES = {
 };
 const named = (en, es, ca) => ({ en, es: es || NAMES[en]?.[0] || en, ca: ca || NAMES[en]?.[1] || en });
 
-async function get(kind, country) {
+async function get(kind, country, year) {
+  const from = `${year}-11-01`, to = `${year + 1}-05-31`;
   const url = `https://openholidaysapi.org/${kind}?countryIsoCode=${country}&validFrom=${from}&validTo=${to}`;
   const res = await fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(30000) });
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
@@ -85,33 +91,54 @@ async function get(kind, country) {
   }));
 }
 
-(async () => {
-  if (year !== 2026) console.warn(`Spanish school dates below are for 2026/27; update ES_SCHOOL for ${year}/${year + 1}.`);
+async function buildSeason(year) {
   const list = [];
-  for (const c of ["ES", "AD", "FR"]) list.push(...await get("PublicHolidays", c));
-  for (const c of ["AD", "FR"]) list.push(...await get("SchoolHolidays", c));
+  for (const c of ["ES", "AD", "FR"]) list.push(...await get("PublicHolidays", c, year));
+  for (const c of ["AD", "FR"]) list.push(...await get("SchoolHolidays", c, year));
   // keep metropolitan France only (zones A, B, C); overseas territories don't ski in the Pyrenees
   const kept = list.filter(h => h.country !== "FR" || !h.regions || h.regions.some(r => /^FR-Z[ABC]$/.test(r)));
-  if (!kept.some(h => h.country === "ES" && h.type === "public" && h.from >= `${year + 1}-01-01`)) {
+  if (year === 2026 && !kept.some(h => h.country === "ES" && h.type === "public" && h.from >= `${year + 1}-01-01`)) {
     for (const [d, name, regions] of ES_PUBLIC_2027) {
       kept.push({ from: d, to: d, name: named(...name), type: "public", country: "ES", regions: regions && regions.map(r => `ES-${r}`), source: BOE });
     }
   }
-  for (const [region, xmas, easter, extra, source, note] of ES_SCHOOL_2026) {
-    const add = (f, t, name) => kept.push({ from: f, to: t, name, type: "school", country: "ES", regions: [`ES-${region}`], source, note: note || "" });
-    add(...xmas, named("Christmas school holidays", "Vacaciones escolares de Navidad", "Vacances escolars de Nadal"));
-    add(...easter, named("Easter school holidays", "Vacaciones escolares de Semana Santa", "Vacances escolars de Setmana Santa"));
-    extra.forEach(([f, t, name]) => add(f, t, named(name, name, name === "Semana Blanca" ? "Setmana Blanca" : name)));
+  if (year === 2026) {
+    for (const [region, xmas, easter, extra, source, note] of ES_SCHOOL_2026) {
+      const add = (f, t, name) => kept.push({ from: f, to: t, name, type: "school", country: "ES", regions: [`ES-${region}`], source, note: note || "" });
+      add(...xmas, named("Christmas school holidays", "Vacaciones escolares de Navidad", "Vacances escolars de Nadal"));
+      add(...easter, named("Easter school holidays", "Vacaciones escolares de Semana Santa", "Vacances escolars de Setmana Santa"));
+      extra.forEach(([f, t, name]) => add(f, t, named(name, name, name === "Semana Blanca" ? "Setmana Blanca" : name)));
+    }
+  } else {
+    console.warn(`${label(year)}: no Spanish school calendars entered; the page will estimate them from another season.`);
   }
-  kept.sort((a, b) => a.from.localeCompare(b.from));
+  kept.forEach(h => { h.season = label(year); });
+  // a part is real only if it covers the whole season: public holidays on both sides of New Year
+  const has = [];
+  for (const c of ["ES", "AD", "FR"]) for (const type of ["public", "school"]) {
+    const items = kept.filter(h => h.country === c && h.type === type);
+    const whole = type === "public" ? items.some(h => h.from < `${year + 1}-01-01`) && items.some(h => h.from >= `${year + 1}-01-01`) : items.length > 0;
+    if (whole) has.push(`${c}-${type}`);
+  }
+  return { list: kept.filter(h => has.includes(`${h.country}-${h.type}`)), has };
+}
+
+(async () => {
+  const seasons = {}, all = [];
+  for (const y of years) {
+    const { list, has } = await buildSeason(y);
+    seasons[label(y)] = { has, ...(y === 2026 ? { missingSchoolCalendars: ["ES-AS", "ES-CB"] } : {}) };
+    all.push(...list);
+    console.log(`${label(y)}: ${list.length} holidays; real: ${has.join(" ") || "none"}`);
+  }
+  all.sort((a, b) => a.from.localeCompare(b.from));
   const out = path.join(__dirname, "..", "src", "js", "holidays-data.js");
   fs.writeFileSync(out, `// Generated by scripts/build-holidays.js on ${new Date().toISOString().slice(0, 10)}. Do not edit by hand.
-// Public and school holidays for the ${year}/${String(year + 1).slice(2)} season. Sources: OpenHolidays API for public holidays
-// (Spain, Andorra, France) and French/Andorran school holidays; regional school calendars for Spain.
+// Public and school holidays for the seasons ${Object.keys(seasons).join(", ")}; "has" lists the parts of each that are real.
+// Sources: OpenHolidays API for public holidays (Spain, Andorra, France) and French/Andorran school
+// holidays; the BOE and regional school calendars for Spain.
 var SKI = window.SKI = window.SKI || {};
-SKI.HOLIDAYS = ${JSON.stringify({ season: `${year}/${String(year + 1).slice(2)}`, missingSchoolCalendars: ["ES-AS", "ES-CB"], list: kept }, null, 0)};
+SKI.HOLIDAYS = ${JSON.stringify({ seasons, list: all }, null, 0)};
 `);
-  console.log(`Wrote ${out}: ${kept.length} holidays`);
-  const regions = new Set(kept.flatMap(h => h.regions || [h.country]));
-  console.log("regions:", [...regions].sort().join(" "));
+  console.log(`Wrote ${out}: ${all.length} holidays`);
 })().catch(e => { console.error(e); process.exit(1); });

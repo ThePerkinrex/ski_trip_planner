@@ -146,6 +146,47 @@ SKI.RESORTS = [
     lat: 45.9237, lon: 6.8694, base: 1035, top: 3842, km: 140, lifts: 49, lodging: 65, quality: 5,
     season: [12, 5], url: "https://www.chamonix.com",
     notes: "Legendary steep and off-piste terrain such as the Vallée Blanche with a guide. The areas are scattered, so you need buses or a car. It is 1h from Geneva airport." },
+  // Southern Alps: the closest big areas to Spain
+  { id: "serrechevalier", name: "Serre Chevalier", country: "FR", area: "Hautes-Alpes, Alps", region: "alps",
+    lat: 44.9325, lon: 6.5926, base: 1200, top: 2800, km: 250, lifts: 59, lodging: 55, quality: 4,
+    season: [12, 4], url: "https://www.serre-chevalier.com",
+    notes: "A long valley of linked villages above Briançon, a real town with cheaper beds. Much of it is wooded, so it stays skiable when it snows or the wind blows." },
+  { id: "montgenevre", name: "Montgenèvre (Via Lattea)", country: "FR", area: "Hautes-Alpes, Alps", region: "alps",
+    lat: 44.9312, lon: 6.7218, base: 1538, top: 2789, km: 400, lifts: 69, lodging: 55, quality: 4,
+    season: [12, 4], url: "https://montgenevre.com",
+    notes: "A French village on the Italian border, linked to the Via Lattea (Sestriere, Sauze d'Oulx). Storms from Italy often snow here when the rest of the French Alps stays dry." },
+  { id: "foretblanche", name: "La Forêt Blanche (Vars–Risoul)", country: "FR", area: "Hautes-Alpes, Alps", region: "alps",
+    lat: 44.6229, lon: 6.6358, base: 1650, top: 2750, km: 185, lifts: 34, lodging: 50, quality: 3,
+    season: [12, 4], url: "https://www.risoul.com",
+    notes: "Two linked resorts in the sunny far south of the Alps, among the closest to Spain. Good value, mostly intermediate runs, and plenty of sun." },
+  { id: "les2alpes", name: "Les 2 Alpes", country: "FR", area: "Isère, Alps", region: "alps",
+    lat: 45.0100, lon: 6.1238, base: 1280, top: 3523, km: 220, lifts: 40, lodging: 60, quality: 4,
+    season: [11, 5], url: "https://www.les2alpes.com",
+    notes: "It has a skiable glacier, so it opens in late November and stays reliable all season. The easy runs are up high, and the way down to the village is steep." },
+  { id: "alpedhuez", name: "Alpe d'Huez", country: "FR", area: "Isère, Alps", region: "alps",
+    lat: 45.0924, lon: 6.0699, base: 1125, top: 3330, km: 250, lifts: 68, lodging: 65, quality: 5,
+    season: [12, 4], url: "https://www.alpedhuez.com",
+    notes: "Big, sunny and varied, from easy slopes by the village to the 16 km Sarenne black run from the Pic Blanc. A short drive from Grenoble." },
+  { id: "valcenis", name: "Val Cenis", country: "FR", area: "Savoie, Alps", region: "alps",
+    lat: 45.2989, lon: 6.9293, base: 1300, top: 2800, km: 125, lifts: 28, lodging: 50, quality: 3,
+    season: [12, 4], url: "https://www.valcenis.com",
+    notes: "A quiet, family resort in old Maurienne villages near Italy. Cheaper and calmer than the big Tarentaise areas, with long cruising runs." },
+  { id: "paradiski", name: "Paradiski (La Plagne, Les Arcs)", country: "FR", area: "Savoie, Alps", region: "alps",
+    lat: 45.5059, lon: 6.6744, base: 1200, top: 3226, km: 425, lifts: 126, lodging: 70, quality: 5,
+    season: [12, 4], url: "https://www.paradiski.com",
+    notes: "One of the largest linked areas in the world: La Plagne and Les Arcs, joined by the Vanoise Express cable car. The drive is long, so it suits a week rather than a weekend." },
+  { id: "sybelles", name: "Les Sybelles", country: "FR", area: "Savoie, Alps", region: "alps",
+    lat: 45.2558, lon: 6.2627, base: 1100, top: 2620, km: 275, lifts: 68, lodging: 50, quality: 4,
+    season: [12, 4], url: "https://www.sybelles.ski",
+    notes: "A big, affordable area in the Maurienne (Le Corbier, La Toussuire, Saint-Sorlin). Mostly red runs and wide open slopes, with less of the Tarentaise price tag." },
+  { id: "avoriaz", name: "Avoriaz (Portes du Soleil)", country: "FR", area: "Haute-Savoie, Alps", region: "alps",
+    lat: 46.1925, lon: 6.7703, base: 985, top: 2254, km: 580, lifts: 163, lodging: 70, quality: 5,
+    season: [12, 4], url: "https://www.portesdusoleil.com",
+    notes: "A car-free village at the top of the Portes du Soleil, which crosses into Switzerland. Skis to the door, famous snow parks, and the most snow-sure part of the area." },
+  { id: "grandmassif", name: "Le Grand Massif (Flaine)", country: "FR", area: "Haute-Savoie, Alps", region: "alps",
+    lat: 46.0069, lon: 6.6904, base: 697, top: 2480, km: 265, lifts: 63, lodging: 60, quality: 4,
+    season: [12, 4], url: "https://www.grand-massif.com",
+    notes: "Flaine's high bowl gets a lot of snow, and runs drop all the way down to Samoëns and Sixt through the woods. About an hour from Geneva." },
 ];
 
 // Adult 1-day lift pass, researched 10 December 2026 from each resort's own tariff page where it could be
@@ -162,6 +203,7 @@ SKI.RESORTS = [
 //     busy the day is likely to be.
 // multi: published totals for consecutive days at the `eur` price; multiPct: published % off for N days.
 // Either gives a multi-day discount that also applies to days at the low price.
+const SR = "https://www.skiresort.com/en/ski-resort/"; // Skiresort.info pages, for prices taken from them
 SKI.PRICES = {
   "astun-candanchu": { eur: 54.5, kind: "online", season: "2026/27", verified: true, src: "https://candanchu.com/es/forfaits",
     multi: { 2: 107.5, 3: 159.5, 4: 199, 5: 237 }, note: "One pass for both resorts. Same price every day. The ticket office charges more." },
@@ -224,6 +266,33 @@ SKI.PRICES = {
     lowOn: { saturdays: true }, note: "From 19 December. Saturdays 67,30 €." },
   tignes: { eur: 78, low: 67, kind: "single", season: "2026/27", verified: true, src: "https://www.tignes.net/ski/forfaits-ski",
     lowOn: { dates: [["2026-11-28", "2026-12-11"], ["2027-04-24", "2027-05-02"]] }, note: "Tignes–Val d'Isère area. 67 € before 12 December and from 24 April. Tignes only 70 €." },
+  serrechevalier: { eur: 68, low: 54.4, kind: "single", season: "2026/27", verified: true, src: "https://www.serrechevalier-pass.com/",
+    lowOn: { dates: [["2026-12-05", "2026-12-18"], ["2027-03-27", "2027-04-18"]] }, multi: { 3: 192.5, 6: 345 },
+    note: "68 € a day. Multi-day passes are 20% cheaper until 18 December and from 27 March; we assume the same for day passes." },
+  montgenevre: { eur: 66, kind: "single", verified: false, src: SR + "via-lattea-sestriere-sauze-doulx-san-sicario-claviere-montgenevre/",
+    note: "Skiresort.info's main-season adult day price for the Via Lattea: the official price list wasn't readable." },
+  foretblanche: { eur: 58, kind: "single", verified: false, src: SR + "vars-risoul-la-foret-blanche/",
+    note: "Skiresort.info's main-season adult day price: the official price list wasn't readable." },
+  les2alpes: { eur: 68, kind: "single", season: "2026/27", verified: false, src: "https://www.skipass-2alpes.com/fr/forfaits?filter=winter",
+    note: "The official shop's public price \"from 68 €\" a day; it doesn't say for which age." },
+  alpedhuez: { eur: 66, kind: "single", verified: false, src: SR + "alpe-dhuez/",
+    note: "Skiresort.info's main-season adult day price. The official shop only says \"from 58 €\", falling with the number of days, and 35,50 € on Saturdays online." },
+  valcenis: { eur: 50, kind: "single", season: "2026/27", verified: true, src: "https://www.valcenis.com/ski-et-glisse/les-forfaits-de-ski/",
+    multi: { 2: 100, 3: 150, 4: 200, 5: 235.5, 6: 284 },
+    note: "Adult 12–64. Half price from 13 to 18 December, 30% off from 10 April. Up to 53% off online when booked early." },
+  paradiski: { eur: 78, kind: "single", season: "2026/27", verified: true,
+    src: "https://assets.ctfassets.net/4a1jxa5u6hbl/58GkCfVNpD6RzsV9D7SNdG/050e0c6cd1824e25cc41a0347cec19f0/Tarifs_domaine_La_Plagne_Hiver_2026-2027.pdf",
+    multi: { 2: 154, 3: 229, 4: 298, 5: 367, 6: 412, 7: 477 },
+    note: "Paradiski pass, adult 13–64. La Plagne alone 72 €. Up to 15% off online on some dates." },
+  sybelles: { eur: 60.5, low: 30, kind: "single", verified: false, src: SR + "les-sybelles-le-corbier-la-toussuire-les-bottieres-st-sorlin-st-jean-darves/",
+    lowOn: { saturdays: true },
+    note: "Skiresort.info's main-season adult day price. The official offer of 30 € on Saturdays (online) is counted." },
+  avoriaz: { eur: 69, low: 59, kind: "online", season: "2026/27", verified: true,
+    src: "https://www.portesdusoleil.com/le-forfait-portes-du-soleil/reserver-mon-forfaithiver/",
+    lowOn: { dates: [["2027-03-20", "2027-04-18"]] }, multi: { 2: 131, 3: 197, 4: 246, 5: 307, 6: 352, 7: 411 },
+    note: "Whole Portes du Soleil pass, online. 73 € at the ticket office. 59 € from 20 March." },
+  grandmassif: { eur: 61, kind: "single", verified: false, src: SR + "le-grand-massif-flaine-les-carroz-morillon-samoens-sixt/",
+    note: "Skiresort.info's main-season adult day price: the official price list wasn't readable." },
   chamonix: { eur: 61.2, low: 49, dynamic: true, kind: "dynamic", season: "2026/27", verified: true, src: "https://domaineschamonix.montblancnaturalresort.com/fr/billetterie/chamonix-lepass",
     note: "Le Pass, dynamic: 49 to 61,20 € for adults. Mont-Blanc Unlimited, with Courmayeur and more, is 75 to 104 €." },
 };
@@ -273,6 +342,19 @@ SKI.RATINGS = {
   "javalambre": { stars: 2.8, kind: "evaluation", url: "https://www.skiresort.com/en/ski-resort/javalambre/test-report/" },
   "3vallees": { stars: 4.7, kind: "test", url: "https://www.skiresort.com/en/ski-resort/les-3-vallees-val-thorens-les-menuires-meribel-courchevel/test-report/" },
   "tignes": { stars: 4.7, kind: "test", url: "https://www.skiresort.com/en/ski-resort/tignes-val-disere/test-report/" },
+  "serrechevalier": { stars: 4.4, kind: "test", url: "https://www.skiresort.com/en/ski-resort/serre-chevalier-briancon-chantemerle-villeneuve-la-salle-le-monetier-les-bains/test-report/" },
+  "montgenevre": { stars: 4.2, kind: "test", url: "https://www.skiresort.com/en/ski-resort/via-lattea-sestriere-sauze-doulx-san-sicario-claviere-montgenevre/test-report/", note: "The whole Via Lattea." },
+  "foretblanche": { stars: 3.9, kind: "evaluation", url: "https://www.skiresort.com/en/ski-resort/vars-risoul-la-foret-blanche/test-report/" },
+  "les2alpes": { stars: 4.3, kind: "test", url: "https://www.skiresort.com/en/ski-resort/les-2-alpes/test-report/" },
+  "alpedhuez": { stars: 4.2, kind: "test", url: "https://www.skiresort.com/en/ski-resort/alpe-dhuez/test-report/" },
+  "valcenis": { stars: 3.9, kind: "evaluation", url: "https://www.skiresort.com/en/ski-resort/val-cenis-lanslevillard-lanslebourg-termignon/test-report/" },
+  "paradiski": { parts: [
+    { name: "La Plagne", stars: 4.4, kind: "test", km: 225, url: "https://www.skiresort.com/en/ski-resort/la-plagne-paradiski/test-report/" },
+    { name: "Les Arcs", stars: 4.1, kind: "test", km: 200, url: "https://www.skiresort.com/en/ski-resort/les-arcs-peisey-vallandry-paradiski/test-report/" },
+  ] },
+  "sybelles": { stars: 4.0, kind: "test", url: "https://www.skiresort.com/en/ski-resort/les-sybelles-le-corbier-la-toussuire-les-bottieres-st-sorlin-st-jean-darves/test-report/" },
+  "avoriaz": { stars: 4.3, kind: "test", url: "https://www.skiresort.com/en/ski-resort/les-portes-du-soleil-morzine-avoriaz-les-gets-chatel-morgins-champery/test-report/", note: "The whole Portes du Soleil." },
+  "grandmassif": { stars: 4.1, kind: "test", url: "https://www.skiresort.com/en/ski-resort/le-grand-massif-flaine-les-carroz-morillon-samoens-sixt/test-report/" },
   "chamonix": { parts: [
     { name: "Brévent-Flégère", stars: 3.7, kind: "test", km: 56, url: "https://www.skiresort.com/en/ski-resort/brevent-flegere-chamonix/" },
     { name: "Grands Montets", stars: 3.5, kind: "test", km: 29, url: "https://www.skiresort.com/en/ski-resort/grands-montets-argentiere-chamonix/" },
@@ -398,6 +480,37 @@ SKI.FACTS = {
   "tignes": [
     { name: "Tignes–Val d'Isère", km: 300, easy: 30, intermediate: 190, difficult: 80, lifts: 80, elevation: [1550, 3456], url: "https://www.skiresort.com/en/ski-resort/tignes-val-disere/" },
   ],
+  "serrechevalier": [
+    { name: "Serre Chevalier", km: 250, easy: 138, intermediate: 80, difficult: 32.5, lifts: 59, elevation: [1200, 2800], url: "https://www.skiresort.com/en/ski-resort/serre-chevalier-briancon-chantemerle-villeneuve-la-salle-le-monetier-les-bains/" },
+  ],
+  "montgenevre": [
+    { name: "Via Lattea", km: 400, easy: 96, intermediate: 220, difficult: 84, lifts: 69, elevation: [1538, 2789], url: "https://www.skiresort.com/en/ski-resort/via-lattea-sestriere-sauze-doulx-san-sicario-claviere-montgenevre/" },
+  ],
+  "foretblanche": [
+    { name: "La Forêt Blanche", km: 185, easy: 75, intermediate: 90, difficult: 20, lifts: 34, elevation: [1650, 2750], url: "https://www.skiresort.com/en/ski-resort/vars-risoul-la-foret-blanche/" },
+  ],
+  "les2alpes": [
+    { name: "Les 2 Alpes", km: 220, easy: 143, intermediate: 39, difficult: 38, lifts: 40, elevation: [1280, 3523], url: "https://www.skiresort.com/en/ski-resort/les-2-alpes/" },
+  ],
+  "alpedhuez": [
+    { name: "Alpe d'Huez", km: 250, easy: 70, intermediate: 130, difficult: 50, lifts: 68, elevation: [1125, 3330], url: "https://www.skiresort.com/en/ski-resort/alpe-dhuez/" },
+  ],
+  "valcenis": [
+    { name: "Val Cenis", km: 125, easy: 73, intermediate: 42, difficult: 10, lifts: 28, elevation: [1300, 2800], url: "https://www.skiresort.com/en/ski-resort/val-cenis-lanslevillard-lanslebourg-termignon/" },
+  ],
+  "paradiski": [
+    { name: "La Plagne", km: 225, easy: 139, intermediate: 59, difficult: 27, lifts: 74, elevation: [1207, 3167], url: "https://www.skiresort.com/en/ski-resort/la-plagne-paradiski/" },
+    { name: "Les Arcs", km: 200, easy: 104, intermediate: 70, difficult: 26, lifts: 52, elevation: [1200, 3226], url: "https://www.skiresort.com/en/ski-resort/les-arcs-peisey-vallandry-paradiski/" },
+  ],
+  "sybelles": [
+    { name: "Les Sybelles", km: 275, easy: 59, intermediate: 194, difficult: 22, lifts: 68, elevation: [1100, 2620], url: "https://www.skiresort.com/en/ski-resort/les-sybelles-le-corbier-la-toussuire-les-bottieres-st-sorlin-st-jean-darves/" },
+  ],
+  "avoriaz": [
+    { name: "Portes du Soleil", km: 580, easy: 310, intermediate: 210, difficult: 60, lifts: 163, elevation: [985, 2254], url: "https://www.skiresort.com/en/ski-resort/les-portes-du-soleil-morzine-avoriaz-les-gets-chatel-morgins-champery/" },
+  ],
+  "grandmassif": [
+    { name: "Le Grand Massif", km: 265, easy: 135, intermediate: 95, difficult: 35, lifts: 63, elevation: [697, 2480], url: "https://www.skiresort.com/en/ski-resort/le-grand-massif-flaine-les-carroz-morillon-samoens-sixt/" },
+  ],
   "chamonix": [
     { name: "Brévent-Flégère", km: 56, easy: 11, intermediate: 25, difficult: 20, lifts: 17, elevation: [1030, 2525], url: "https://www.skiresort.com/en/ski-resort/brevent-flegere-chamonix/" },
     { name: "Grands Montets", km: 29, easy: 6, intermediate: 9, difficult: 14, lifts: 8, elevation: [1252, 2765], url: "https://www.skiresort.com/en/ski-resort/grands-montets-argentiere-chamonix/" },
@@ -460,6 +573,8 @@ SKI.CATCHMENT = {
   manzaneda: [["ES-GA", 1]],
   javalambre: [["ES-VC", 1], ["ES-AR", 0.8]],
   "3vallees": CAT.alps, tignes: CAT.alps, chamonix: CAT.alps,
+  serrechevalier: CAT.alps, montgenevre: CAT.alps, foretblanche: CAT.alps, les2alpes: CAT.alps, alpedhuez: CAT.alps,
+  valcenis: CAT.alps, paradiski: CAT.alps, sybelles: CAT.alps, avoriaz: CAT.alps, grandmassif: CAT.alps,
 };
 
 // Snowmaking coverage, as a rough level (share of the pistes the resort can cover with snow cannons).
@@ -473,6 +588,8 @@ SKI.SNOWMAKING = {
   fontromeu: "high", lesangles: "high", sierranevada: "medium", valdezcaray: "medium", altocampoo: "low",
   sanisidro: "low", manzaneda: "medium", pinilla: "medium", valdesqui: "medium", covatilla: "medium",
   javalambre: "high", "3vallees": "high", tignes: "high", chamonix: "medium",
+  serrechevalier: "medium", montgenevre: "medium", foretblanche: "medium", les2alpes: "high", alpedhuez: "high",
+  valcenis: "medium", paradiski: "high", sybelles: "medium", avoriaz: "high", grandmassif: "medium",
 };
 SKI.RESORTS.forEach(r => { r.snowmaking = SKI.SNOWMAKING[r.id] || "low"; });
 
@@ -529,6 +646,7 @@ SKI.GUIDE = [
 
 // Tolls for a car, researched 10 December 2026. Which roads a route uses, and which of them are tolled, comes
 // from OpenStreetMap via Valhalla (js/services.js). Prices are here, in three layers:
+//   operator: the company that sets and collects the toll, to look its prices up (left out where unconfirmed).
 //   barriers: a fixed price each time a tolled stretch passes within r km of the point. road, kind
 //     (tunnel | barrier) and motorway are for display: a Catalan C- road's sign is blue on its motorway
 //     stretches and red elsewhere (the C-16 is motorway Barcelona–Berga, ordinary road from Berga to the Cadí). Catalonia's
@@ -539,40 +657,55 @@ SKI.GUIDE = [
 // Each one-way trip pays each barrier once; there and back pays twice.
 SKI.TOLLS = {
   barriers: [
-    { id: "vallvidrera", name: "Túnels de Vallvidrera", road: "C-16", kind: "tunnel", motorway: true, lat: 41.43, lon: 2.095, r: 2.5, eur: 4.70,
+    { id: "vallvidrera", name: "Túnels de Vallvidrera", road: "C-16", operator: "Túnels de Barcelona i Cadí", kind: "tunnel", motorway: true, lat: 41.43, lon: 2.095, r: 2.5, eur: 4.70,
       note: "5,28 € on weekday rush hours.", src: "https://territori.gencat.cat/ca/03_infraestructures_i_mobilitat/carreteres/peatges-tarifes-descomptes/tarifes-peatges/" },
-    { id: "lesfonts", name: "Peatge de Les Fonts", road: "C-16", kind: "barrier", motorway: true, lat: 41.525, lon: 2.03, r: 1.5, eur: 3.19,
+    { id: "lesfonts", name: "Peatge de Les Fonts", road: "C-16", operator: "Autema", kind: "barrier", motorway: true, lat: 41.525, lon: 2.03, r: 1.5, eur: 3.19,
       note: "1,43 € on weekdays with a Via-T tag.", src: "https://www.autema.com/es/tarifas-y-descuentos/tarifas/" },
-    { id: "autema", name: "Autema, Terrassa–Manresa", road: "C-16", kind: "barrier", motorway: true, lat: 41.665, lon: 1.865, r: 3, eur: 9.76,
+    { id: "autema", name: "Autema, Terrassa–Manresa", road: "C-16", operator: "Autema", kind: "barrier", motorway: true, lat: 41.665, lon: 1.865, r: 3, eur: 9.76,
       note: "5,81 € on weekdays with a Via-T tag.", src: "https://www.autema.com/es/tarifas-y-descuentos/tarifas/" },
-    { id: "cadi", name: "Túnel del Cadí", road: "C-16", kind: "tunnel", motorway: false, lat: 42.3, lon: 1.835, r: 3, eur: 14.56,
+    { id: "cadi", name: "Túnel del Cadí", road: "C-16", operator: "Túnels de Barcelona i Cadí", kind: "tunnel", motorway: false, lat: 42.3, lon: 1.835, r: 3, eur: 14.56,
       note: "Free for some residents of the Cerdanya, Berguedà and Alt Urgell.", src: "https://territori.gencat.cat/ca/03_infraestructures_i_mobilitat/carreteres/peatges-tarifes-descomptes/tarifes-peatges/" },
-    { id: "vallcarca", name: "Peatge de Vallcarca (Garraf)", road: "C-32", kind: "barrier", motorway: true, lat: 41.245, lon: 1.86, r: 2.5, eur: 8.42, src: "https://territori.gencat.cat/ca/03_infraestructures_i_mobilitat/carreteres/peatges-tarifes-descomptes/tarifes-peatges/" },
-    { id: "cubelles", name: "Peatge de Cubelles", road: "C-32", kind: "barrier", motorway: true, lat: 41.21, lon: 1.68, r: 2, eur: 5.03, src: "https://territori.gencat.cat/ca/03_infraestructures_i_mobilitat/carreteres/peatges-tarifes-descomptes/tarifes-peatges/" },
-    { id: "calafell", name: "Peatge de Calafell", road: "C-32", kind: "barrier", motorway: true, lat: 41.2, lon: 1.58, r: 2, eur: 0.79, src: "https://territori.gencat.cat/ca/03_infraestructures_i_mobilitat/carreteres/peatges-tarifes-descomptes/tarifes-peatges/" },
+    { id: "vallcarca", name: "Peatge de Vallcarca (Garraf)", road: "C-32", operator: "Aucat", kind: "barrier", motorway: true, lat: 41.245, lon: 1.86, r: 2.5, eur: 8.42, src: "https://territori.gencat.cat/ca/03_infraestructures_i_mobilitat/carreteres/peatges-tarifes-descomptes/tarifes-peatges/" },
+    { id: "cubelles", name: "Peatge de Cubelles", road: "C-32", operator: "Aucat", kind: "barrier", motorway: true, lat: 41.21, lon: 1.68, r: 2, eur: 5.03, src: "https://territori.gencat.cat/ca/03_infraestructures_i_mobilitat/carreteres/peatges-tarifes-descomptes/tarifes-peatges/" },
+    { id: "calafell", name: "Peatge de Calafell", road: "C-32", operator: "Aucat", kind: "barrier", motorway: true, lat: 41.2, lon: 1.58, r: 2, eur: 0.79, src: "https://territori.gencat.cat/ca/03_infraestructures_i_mobilitat/carreteres/peatges-tarifes-descomptes/tarifes-peatges/" },
     { id: "envalira", name: "Túnel d'Envalira", road: "CG-2", kind: "tunnel", motorway: false, lat: 42.549, lon: 1.715, r: 2, eur: 8.10,
       note: "8,40 € from 1 January 2027. Free when the pass road is closed.", src: "https://www.altaveu.com/actualitat/infraestructures/peatge-tunel-envalira-encareix-prop-25-2026_72010_102.html" },
-    { id: "puymorens", name: "Tunnel du Puymorens", road: "N 20", kind: "tunnel", motorway: false, lat: 42.565, lon: 1.81, r: 3, eur: 7.80, src: "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000053417660" },
+    { id: "puymorens", name: "Tunnel du Puymorens", road: "N 20", operator: "ASF", kind: "tunnel", motorway: false, lat: 42.565, lon: 1.81, r: 3, eur: 7.80, src: "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000053417660" },
   ],
   roads: [
     // State section free since 11 Nov 2026; Álava 6 cents a km; Bizkaia 20% below the 2026 table (Bilbao–Altube 6,85 €, about 37 km)
-    { ref: "AP-68", zones: [{ minLat: 43.0, perKm: 0.148 }, { minLat: 42.75, perKm: 0.06 }, { perKm: 0 }],
+    { ref: "AP-68", zones: [{ minLat: 43.0, perKm: 0.148, operator: "Interbiak" }, { minLat: 42.75, perKm: 0.06 }, { perKm: 0 }],
       src: "https://www.transportes.gob.es/ministerio/comunicacion/sala-prensa/mar-10112026-1347" },
-    { ref: "AP-15", perKm: 0.11, src: "https://zona-autopistas.com/autopistas-espanolas/autopista-ap-15/" },
-    { ref: "A 64", perKm: 0.079, src: "https://public-content.vinci-autoroutes.com/PDF/Tarifs-peage-asf/ASF-Guide-tarifaire-2026-maj062026.pdf" },
-    { ref: "A 61", perKm: 0.079, src: "https://mesinfos.fr/occitanie/prix-des-peages-quelles-hausses-sur-les-autoroutes-d-occitanie-en-2026-239213.html" },
+    { ref: "AP-15", operator: "Audenasa", perKm: 0.11, src: "https://zona-autopistas.com/autopistas-espanolas/autopista-ap-15/" },
+    { ref: "A 64", operator: "ASF", perKm: 0.079, src: "https://public-content.vinci-autoroutes.com/PDF/Tarifs-peage-asf/ASF-Guide-tarifaire-2026-maj062026.pdf" },
+    { ref: "A 61", operator: "ASF", perKm: 0.079, src: "https://mesinfos.fr/occitanie/prix-des-peages-quelles-hausses-sur-les-autoroutes-d-occitanie-en-2026-239213.html" },
     // Lyon–Le Perthus on A7 + A9 is 55,50 € for about 470 km (ASF class 1 grid, June 2026)
-    { ref: "A 9", perKm: 0.115, src: "https://public-content.vinci-autoroutes.com/PDF/Tarifs-peage-asf/C1-TARIFS-WEB-2026-maille_maj062026.pdf" },
-    { ref: "A 7", perKm: 0.115, src: "https://public-content.vinci-autoroutes.com/PDF/Tarifs-peage-asf/C1-TARIFS-WEB-2026-maille_maj062026.pdf" },
+    { ref: "A 9", operator: "ASF", perKm: 0.115, src: "https://public-content.vinci-autoroutes.com/PDF/Tarifs-peage-asf/C1-TARIFS-WEB-2026-maille_maj062026.pdf" },
+    { ref: "A 7", operator: "ASF", perKm: 0.115, src: "https://public-content.vinci-autoroutes.com/PDF/Tarifs-peage-asf/C1-TARIFS-WEB-2026-maille_maj062026.pdf" },
     // OpenStreetMap sometimes names the A9/A7 only by its European number; in Spain the E 15 (AP-7) is free
-    { ref: "E 15", country: "FR", shields: ["A 9", "A 7"], perKm: 0.115, src: "https://public-content.vinci-autoroutes.com/PDF/Tarifs-peage-asf/C1-TARIFS-WEB-2026-maille_maj062026.pdf" },
+    { ref: "E 15", operator: "ASF", country: "FR", shields: ["A 9", "A 7"], perKm: 0.115, src: "https://public-content.vinci-autoroutes.com/PDF/Tarifs-peage-asf/C1-TARIFS-WEB-2026-maille_maj062026.pdf" },
     // AREA class 1 grid, 1 Feb 2026: St-Quentin-Fallavier–Chambéry 13,40 € / 88 km; Aiton–Ste-Hélène 2,00 € / 17 km;
     // Crolles–Chignin 6,70 € / 51 km; Voreppe–St-Quentin-Fallavier 13,70 € / 100 km; Chatuzange–Voreppe 11,30 € / 79 km
-    { ref: "A 43", perKm: 0.152, src: "https://voyage.aprr.fr/sites/default/files/2026-01/TARIFS_INTERNES_AREA.pdf" },
-    { ref: "A 430", perKm: 0.118, src: "https://voyage.aprr.fr/sites/default/files/2026-01/TARIFS_INTERNES_AREA.pdf" },
-    { ref: "A 41", perKm: 0.131, src: "https://voyage.aprr.fr/sites/default/files/2026-01/TARIFS_INTERNES_AREA.pdf" },
-    { ref: "A 48", perKm: 0.137, src: "https://voyage.aprr.fr/sites/default/files/2026-01/TARIFS_INTERNES_AREA.pdf" },
-    { ref: "A 49", perKm: 0.143, src: "https://voyage.aprr.fr/sites/default/files/2026-01/TARIFS_INTERNES_AREA.pdf" },
+    { ref: "A 43", operator: "AREA", perKm: 0.152, src: "https://voyage.aprr.fr/sites/default/files/2026-01/TARIFS_INTERNES_AREA.pdf" },
+    { ref: "A 430", operator: "AREA", perKm: 0.118, src: "https://voyage.aprr.fr/sites/default/files/2026-01/TARIFS_INTERNES_AREA.pdf" },
+    { ref: "A 41", operator: "AREA", perKm: 0.131, src: "https://voyage.aprr.fr/sites/default/files/2026-01/TARIFS_INTERNES_AREA.pdf" },
+    { ref: "A 48", operator: "AREA", perKm: 0.137, src: "https://voyage.aprr.fr/sites/default/files/2026-01/TARIFS_INTERNES_AREA.pdf" },
+    { ref: "A 49", operator: "AREA", perKm: 0.143, src: "https://voyage.aprr.fr/sites/default/files/2026-01/TARIFS_INTERNES_AREA.pdf" },
+    // Valence–Grenoble often comes back with only its European number
+    { ref: "E 713", operator: "AREA", country: "FR", shields: ["A 49"], perKm: 0.143, src: "https://voyage.aprr.fr/sites/default/files/2026-01/TARIFS_INTERNES_AREA.pdf" },
+    // A410 (AREA): 3,20 € for its 25 km, paid at the Saint-Martin-Bellevue barrier
+    { ref: "A 410", operator: "AREA", perKm: 0.128, src: "https://voyage.aprr.fr/sites/default/files/2026-02/TARIFS_AREA.pdf" },
+    // A40 Autoroute Blanche (ATMB): Scientrier–Cluses 2,30 €, Cluses–Le Fayet 2,50 €, about 40 km
+    { ref: "A 40", operator: "ATMB", perKm: 0.12, src: "https://www.atmb.com/telepeage-tarifs/tarifs-peage-autoroute-blanche-a40-vehicules-legers/" },
+    // A51 (Escota): Aix–Gap (La Saulce) 14,90 € for about 130 tolled km
+    { ref: "A 51", operator: "Escota", perKm: 0.115, src: "https://www.vinci-autoroutes.com/static/b9b8279934080436ee3bba255c7835e2/vinci_autoroutes-tarifs-principales-liaisons-2026.pdf" },
+    // Arles–Aix on the A54, A7 and A8 (ASF) costs 5,20 € for about 80 km; no stretch is priced alone, so the
+    // A54 (often only E 80, "La Camarguaise") and the A8 from Coudoux to Aix take that average
+    { ref: "A 8", operator: "ASF", perKm: 0.065, estimate: true, src: "https://www.vinci-autoroutes.com/static/b9b8279934080436ee3bba255c7835e2/vinci_autoroutes-tarifs-principales-liaisons-2026.pdf" },
+    { ref: "A 54", operator: "ASF", perKm: 0.065, estimate: true, src: "https://www.vinci-autoroutes.com/static/b9b8279934080436ee3bba255c7835e2/vinci_autoroutes-tarifs-principales-liaisons-2026.pdf" },
+    { ref: "E 80", operator: "ASF", country: "FR", shields: ["A 54"], perKm: 0.065, estimate: true, src: "https://www.vinci-autoroutes.com/static/b9b8279934080436ee3bba255c7835e2/vinci_autoroutes-tarifs-principales-liaisons-2026.pdf" },
+    // Grenoble–Chambéry, the A41 south (AREA), often comes back with only E 712
+    { ref: "E 712", operator: "AREA", country: "FR", shields: ["A 41"], perKm: 0.131, src: "https://voyage.aprr.fr/sites/default/files/2026-01/TARIFS_INTERNES_AREA.pdf" },
   ],
   // ASF trips in 2026 come to 0.08–0.12 €/km and AREA's to about 0.13; Spanish state toll roads 0.08–0.14 €/km
   average: { ES: 0.10, FR: 0.11, AD: 0, PT: 0.08 },

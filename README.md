@@ -20,8 +20,10 @@ It ranks resorts in Spain, Andorra, the French Pyrenees and (optionally) the Fre
 - **Tolls**: which roads on each route are tolled comes from OpenStreetMap, routed by FOSSGIS's public
   [Valhalla](https://valhalla1.openstreetmap.de) server (no key, one request a second, cached 30 days). Prices are ours
   (`SKI.TOLLS` in js/data.js): fixed prices for Catalonia's barriers and the Cadí, Vallvidrera, Envalira and
-  Puymorens tunnels, € per km for roads we've priced (AP-68 by section, A64, A61, A9, A7 and the AREA roads to the Alps: A43, A430, A41, A48, A49), and the country's average
-  rate for any other toll road. Tolls are per car, there and back, split among its passengers.
+  Puymorens tunnels, € per km for roads we've priced (AP-68 by section, AP-15, A64, A61, A9, A7, A54 and A8 (ASF);
+  A43, A430, A41, A48, A49 and A410 (AREA); A40 (ATMB); A51 (Escota)), and the country's average rate for any other
+  toll road. Each stretch is one road, and each item names its operator so prices are easy to look up. Tolls are
+  per car, there and back, split among its passengers.
 - **Cost per person**: lift passes, lodging × nights (set on its own, one per ski day by default) and each person's share of their car. If you add an
   apartment or a lodging + lift pass pack you found (priced per person or for the whole place), costs use the
   cheapest one, or the one you pick, instead of our estimate. A stay's town is found on the map (Nominatim) and
@@ -33,6 +35,10 @@ It ranks resorts in Spain, Andorra, the French Pyrenees and (optionally) the Fre
   "easy" km are split into green and blue using the ratio of runs mapped in OpenStreetMap (via OpenSkiMap). The rating is Skiresort.info's score (one worldwide 5-star
   scale with the same criteria for every resort), blended with our own: 80/20 when Skiresort.info tested the
   resort on site, 60/40 when its score is computed from facts only.
+- **Later seasons**: plan a trip any season ahead. Holidays that aren't published yet are estimated from the
+  nearest season that has them (fixed dates keep their day, Easter holidays follow Easter, school breaks keep
+  their weekdays) and marked "estimated"; lift prices and their calendars repeat the last published season's,
+  and the cost table says so.
 - **Quiet days**: weekends, puentes, and the official public and school holidays of the regions that fill each
   resort. The holiday dates are sourced. Which regions count for each resort, and how busy they make it, is our
   estimate. A busy-days calendar on each resort's card lets you pick a quieter start.
@@ -95,7 +101,7 @@ their planner loads your setup.
 | Slopes by difficulty, lifts, altitude | Skiresort.info (`SKI.FACTS` in `src/js/data.js`) | n/a |
 | Contour backgrounds | AWS Terrain Tiles (Mapzen; SRTM, EU-DEM), traced into `src/img/*.svg` by `node scripts/build-topo.js` | static |
 | Green vs blue split | OpenStreetMap run tags via OpenSkiMap.org, prebuilt into `src/js/slopes-data.js` by `node scripts/build-slopes.js` | rebuild each season |
-| Public and school holidays | OpenHolidays API (Spain, Andorra and France public holidays; French and Andorran school holidays), the BOE for Spain's 2027 public holidays, and each Spanish region's school calendar. Prebuilt into `src/js/holidays-data.js` by `node scripts/build-holidays.js 2026` | rebuild each season |
+| Public and school holidays | OpenHolidays API (Spain, Andorra and France public holidays; French and Andorran school holidays), the BOE for Spain's 2027 public holidays, and each Spanish region's school calendar. Prebuilt into `src/js/holidays-data.js` by `node scripts/build-holidays.js 2026 2027`, one or more seasons, each recording which parts are real | rebuild each season |
 | Resort notes, prices | `src/js/data.js`, hand-curated; Spanish and Catalan versions in `src/js/i18n-content.js` | n/a |
 | Resort icons | Each resort's own site icon, fetched once by `node scripts/build-logos.js` into `src/img/logos/` | static |
 
@@ -125,7 +131,7 @@ src/                  the published site
   js/data.js          resorts, slopes, ratings, lift prices with sources, snowmaking, holiday catchments, advice text
   js/logos-data.js    generated: which resorts have an icon in img/logos/
   js/history-data.js  generated: daily snowfall for the last 10 winters
-  js/holidays-data.js generated: public and school holidays for the season
+  js/holidays-data.js generated: public and school holidays for the seasons with published dates
   js/slopes-data.js   generated: run km by colour from OpenStreetMap, for the green/blue split
   js/services.js      OSRM routing, Nominatim search, Open-Meteo forecast and caching
   js/scoring.js       component scores and the 0–100 match

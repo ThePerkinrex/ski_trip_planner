@@ -83,8 +83,90 @@ SKI.pastWinters = function (history, resortId, start, days) {
 // How busy a day is likely to be, 0..1. Holiday dates are official (js/holidays-data.js); the levels
 // and which regions fill which resort (SKI.CATCHMENT) are our estimate.
 const LEVEL = { public: 0.9, bridge: 0.7, school: 0.6, saturday: 0.5, sunday: 0.35 };
+
+// ---- seasons ----
+// js/holidays-data.js holds the seasons whose dates are published, and says which parts of each
+// (public or school holidays, per country) are real. Anything missing, including whole later seasons,
+// is estimated from the nearest season that has it: fixed-date holidays keep their day, Easter holidays
+// and Spanish and Andorran Easter school breaks move with Easter, and other school breaks move by whole
+// weeks so they keep their weekdays. Dated lift-price rules repeat the same way.
+const seasonStart = season => Number(season.slice(0, 4));
+/** Easter Sunday of a year (anonymous Gregorian algorithm), as ISO. */
+SKI.easter = function (y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return `${y}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+};
+const dayDiff = (a, b) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 864e5);
+const EASTER_PUBLIC = new Set([-3, -2, 0, 1, 39, 49, 50]); // Maundy Thursday, Good Friday, Easter, Easter Monday, Ascension, Whitsun
+/**
+ * A date from one season moved to another. kind "fixed" keeps the day of the year, "easter" keeps the
+ * distance to Easter, "weeks" moves by whole weeks (same weekday, a day or two earlier or later).
+ */
+function shiftDate(iso, fromSeason, toSeason, kind) {
+  const years = seasonStart(toSeason) - seasonStart(fromSeason);
+  if (!years) return iso;
+  const y = Number(iso.slice(0, 4));
+  if (kind === "easter") return addDays(SKI.easter(y + years), dayDiff(SKI.easter(y), iso));
+  if (kind === "fixed") {
+    const md = iso.slice(5) === "02-29" ? "02-28" : iso.slice(5);
+    return `${y + years}-${md}`;
+  }
+  return addDays(iso, 7 * Math.round((365.2425 * years) / 7));
+}
+/** How a holiday or a dated range moves to another season. */
+function shiftKind(from, to, type, country) {
+  const E = SKI.easter(Number(from.slice(0, 4)));
+  if (type === "public") return EASTER_PUBLIC.has(dayDiff(E, from)) ? "easter" : "fixed";
+  // a break overlapping Easter week follows Easter (Spain, Andorra, price calendars); France's spring
+  // holidays are set by zone, not by Easter
+  const nearEaster = from <= addDays(E, 10) && to >= addDays(E, -10);
+  const ascension = from <= addDays(E, 40) && to >= addDays(E, 39); // France's Ascension bridge
+  return (nearEaster && country !== "FR") || ascension ? "easter" : "weeks";
+}
+const shiftRange = ([a, b], fromSeason, toSeason, type, country) => {
+  const kind = shiftKind(a, b, type, country);
+  return [shiftDate(a, fromSeason, toSeason, kind), shiftDate(b, fromSeason, toSeason, kind)];
+};
+const holidayCache = new Map();
+/** Holidays for a season: the real ones where known, estimated ones (estimated: true) elsewhere. */
+SKI.holidaysFor = function (season) {
+  if (holidayCache.has(season)) return holidayCache.get(season);
+  let H = SKI.HOLIDAYS || { seasons: {}, list: [] };
+  if (!H.seasons && H.season) { // older single-season file, e.g. a cached copy: all of it is real
+    const all = ["ES", "AD", "FR"].flatMap(c => [`${c}-public`, `${c}-school`]);
+    H = { seasons: { [H.season]: { has: all } }, list: H.list.map(h => ({ ...h, season: H.season })) };
+  }
+  const known = Object.keys(H.seasons || {}).sort();
+  const parts = ["ES", "AD", "FR"].flatMap(c => ["public", "school"].map(type => ({ c, type, key: `${c}-${type}` })));
+  const out = [];
+  for (const { c, type, key } of parts) {
+    const has = known.filter(k => H.seasons[k].has.includes(key));
+    if (!has.length) continue;
+    const ref = has.includes(season) ? season
+      : has.reduce((best, k) => (Math.abs(seasonStart(k) - seasonStart(season)) < Math.abs(seasonStart(best) - seasonStart(season)) ? k : best));
+    const items = H.list.filter(h => h.season === ref && h.country === c && h.type === type);
+    if (ref === season) { out.push(...items); continue; }
+    for (const h of items) {
+      // a holiday moved because it fell on a Sunday ("Monday following…") doesn't repeat: that year's own move
+      // can't be guessed
+      if (type === "public" && /following|substitut|in lieu/i.test(h.name?.en || "")) continue;
+      const [from, to] = shiftRange([h.from, h.to], ref, season, type, c);
+      out.push({ ...h, from, to, season, estimated: true, from_season: ref });
+    }
+  }
+  holidayCache.set(season, out);
+  return out;
+};
+/** Whether the trip's season has any estimated holidays, and which known season they come from. */
+SKI.holidayNote = season => {
+  const est = SKI.holidaysFor(season).find(h => h.estimated);
+  return est ? { estimated: true, from: est.from_season } : { estimated: false };
+};
 function holidaysOn(date) {
-  return (SKI.HOLIDAYS?.list || []).filter(h => date >= h.from && date <= h.to);
+  return SKI.holidaysFor(SKI.seasonOf(date)).filter(h => date >= h.from && date <= h.to);
 }
 function regionWeight(r, h) {
   const catchment = SKI.CATCHMENT[r.id] || [];
@@ -109,11 +191,19 @@ SKI.crowdDay = function (r, date) {
     if (!w) continue;
     const relevant = (SKI.CATCHMENT[r.id] || []).map(([c]) => c).filter(c => (h.regions ? h.regions.includes(c) : c.slice(0, 2) === h.country));
     const where = h.regions ? relevant.map(c => SKI.REGION_NAMES[c] || c).join(", ") : SKI.REGION_NAMES[h.country] || h.country;
-    add(LEVEL[h.type] * w, `${SKI.hName(h)} (${where})`, h.source);
+    add(LEVEL[h.type] * w, `${SKI.hName(h)} (${where})${h.estimated ? SKI.t("estimatedTag") : ""}`, h.source);
   }
-  // a working day squeezed between a public holiday and the weekend: a "puente"
-  if (dow === 1 && isPublicFor(r, addDays(date, 1))) add(LEVEL.bridge, SKI.t("bridgeMon"));
-  if (dow === 5 && isPublicFor(r, addDays(date, -1))) add(LEVEL.bridge, SKI.t("bridgeFri"));
+  // a working day squeezed between days off, one of them a public holiday: a "puente"
+  // (Monday before a Tuesday holiday, Friday after a Thursday one, Tuesday 7 between Monday 6 and Wednesday 8)
+  const off = d => { const w = new Date(d + "T12:00:00Z").getUTCDay(); return w === 0 || w === 6 || isPublicFor(r, d); };
+  // even if it's a holiday for some visitors it's a bridge for the rest, unless it's one where most come from
+  const mainHoliday = holidaysOn(date).some(h => h.type === "public" && regionWeight(r, h) >= 1);
+  if (dow >= 1 && dow <= 5 && !mainHoliday) {
+    const prev = addDays(date, -1), next = addDays(date, 1);
+    if (off(prev) && off(next) && (isPublicFor(r, prev) || isPublicFor(r, next))) {
+      add(LEVEL.bridge, SKI.t(dow === 1 ? "bridgeMon" : dow === 5 ? "bridgeFri" : "bridgeMid"));
+    }
+  }
   // several reasons at once (a holiday weekend) is busier than either alone
   if (reasons.length > 1) level = Math.min(1, level + 0.1);
   return { date, level, reasons };
@@ -124,11 +214,17 @@ SKI.crowdDay = function (r, date) {
 // any weekend day, school holidays where its visitors live, public holidays and bridges.
 const BUSY_DAY = 0.35;
 const inRanges = (date, ranges) => (ranges || []).some(([a, b]) => date >= a && date <= b);
+/** A price calendar's dated ranges, moved to the trip's season when the prices are from another one. */
+function datesFor(spec, priceSeason, date) {
+  const season = SKI.seasonOf(date);
+  if (!spec.dates || !priceSeason || season === priceSeason) return spec.dates;
+  return spec.dates.map(rg => shiftRange(rg, priceSeason, season, "school", "ES"));
+}
 function onDays(spec, r, date) {
   if (spec === "busy") return SKI.crowdDay(r, date).level >= BUSY_DAY;
   const dow = new Date(date + "T12:00:00Z").getUTCDay();
   return (spec.weekends && (dow === 0 || dow === 6)) || (spec.saturdays && dow === 6)
-    || (spec.holidays && isPublicFor(r, date)) || inRanges(date, spec.dates);
+    || (spec.holidays && isPublicFor(r, date)) || inRanges(date, datesFor(spec, r.price?.season, date));
 }
 /** One day's adult pass at a resort: { price, tier: std | high | low | dyn, guessed }. See SKI.PRICES. */
 SKI.dayPrice = function (r, date, base = r.pass) {
@@ -155,7 +251,10 @@ SKI.liftCost = function (r, dates, fallback) {
   const gross = days.reduce((s, d) => s + d.price, 0);
   const factor = multiFactor(r.price, dates.length);
   const total = gross * factor;
-  return { days, gross, factor, total, avg: dates.length ? total / dates.length : 0, guessed: days.some(d => d.guessed) };
+  // prices from an earlier season are repeated as they are: say so
+  const tripSeason = dates.length ? SKI.seasonOf(dates[0]) : null;
+  const oldSeason = r.price?.season && tripSeason && r.price.season < tripSeason ? r.price.season : null;
+  return { days, gross, factor, total, avg: dates.length ? total / dates.length : 0, guessed: days.some(d => d.guessed), oldSeason, tripSeason };
 };
 
 // ---- where to stay ----
@@ -231,7 +330,7 @@ SKI.tollCost = function (runs) {
     const hits = T.barriers.filter(b => !paid.has(b.id) && nearRun(b, run.pts));
     if (hits.length || T.barriers.some(b => paid.has(b.id) && nearRun(b, run.pts))) {
       // a barrier road: the barriers are the price, whatever its length
-      hits.forEach(b => { paid.add(b.id); items.push({ id: b.id, name: b.name, road: b.road, kind: b.kind, motorway: b.motorway, eur: b.eur, how: "barrier", note: b.note }); });
+      hits.forEach(b => { paid.add(b.id); items.push({ id: b.id, name: b.name, road: b.road, kind: b.kind, motorway: b.motorway, operator: b.operator, eur: b.eur, how: "barrier", note: b.note }); });
       continue;
     }
     const mid = run.pts[Math.floor(run.pts.length / 2)];
@@ -246,7 +345,10 @@ SKI.tollCost = function (runs) {
       // split the stretch's km over its points, for roads priced by zone
       const per = run.km / run.pts.length;
       const eur = run.pts.reduce((sum, [la]) => sum + per * (road.zones ? road.zones.find(z => z.minLat == null || la >= z.minLat).perKm : road.perKm), 0);
-      items.push({ name, shields, eur, km: run.km, how: "road" });
+      // zones can have their own operator (the AP-68 in Bizkaia); the one covering most of the stretch counts
+      const zoneOps = road.zones ? run.pts.map(([la]) => road.zones.find(z => z.minLat == null || la >= z.minLat)?.operator).filter(Boolean) : [];
+      const operator = road.operator || zoneOps.sort((a, b) => zoneOps.filter(x => x === b).length - zoneOps.filter(x => x === a).length)[0];
+      items.push({ name, shields, eur, km: run.km, how: "road", estimate: !!road.estimate, operator });
     } else {
       const rate = T.average[country] ?? T.average.ES;
       if (rate) items.push({ name, shields, eur: run.km * rate, km: run.km, how: "average" });

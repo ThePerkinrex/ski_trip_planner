@@ -47,6 +47,16 @@ const AREAS = {
   javalambre: { Javalambre: ["relation/8534686"] },
   "3vallees": { "Les 3 Vallées": ["relation/3545276"] },
   tignes: { "Tignes–Val d'Isère": ["way/45421423"] },
+  serrechevalier: { "Serre Chevalier": ["relation/3160540"] },
+  montgenevre: { "Via Lattea": ["way/45438172"] }, // only Montgenèvre's own area is mapped as French; its colours stand in for the whole
+  foretblanche: { "La Forêt Blanche": ["relation/17247901"] },
+  les2alpes: { "Les 2 Alpes": ["way/45146739"] },
+  alpedhuez: { "Alpe d'Huez": ["way/45438982"] },
+  valcenis: { "Val Cenis": ["way/332881926"] },
+  paradiski: { "La Plagne": ["relation/5994157"], "Les Arcs": ["relation/5994162"] },
+  sybelles: { "Les Sybelles": ["relation/6960124"] },
+  avoriaz: { "Portes du Soleil": ["relation/19457834"] },
+  grandmassif: { "Le Grand Massif": ["relation/5994258"] },
   chamonix: { "Brévent-Flégère": ["way/642247840"], "Grands Montets": ["way/642251577"], "Les Houches": ["relation/5993393"] },
 };
 
