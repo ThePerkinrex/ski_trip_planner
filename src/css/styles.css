@@ -260,6 +260,31 @@ button, input { font: inherit; color: inherit; }
 .offer input[type="radio"] { accent-color: var(--red); margin-top: 0.25rem; }
 .offer-actions { display: flex; gap: 0.5rem; align-items: center; white-space: nowrap; }
 .add-offer summary { cursor: pointer; font-weight: 500; color: var(--blue); }
+/* ways into a resort: chips on the card, sub-rows in the ranking */
+.ways { margin-bottom: 0.9rem; }
+.ways-head { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; margin: 0 0 0.45rem; font-size: 0.88rem; color: var(--ink-soft); }
+.ways-head .ico { width: 1rem; height: 1rem; }
+.btn-link { background: none; border: 0; padding: 0; color: var(--blue); font: inherit; text-decoration: underline; cursor: pointer; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.chip { display: inline-flex; align-items: baseline; gap: 0.4rem; padding: 0.3rem 0.65rem; border-radius: 999px; border: 1px solid var(--rule);
+  background: var(--paper); color: var(--ink); font: inherit; font-size: 0.86rem; cursor: pointer; }
+.chip:hover { border-color: var(--ink-soft); }
+.chip[aria-pressed="true"] { border-color: var(--red); box-shadow: inset 0 0 0 1px var(--red); font-weight: 600; }
+.chip-time { color: var(--ink-soft); font-variant-numeric: tabular-nums; font-weight: 400; }
+.chip-tag, .entry-tag { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--blue); }
+.chip .ico { width: 0.9rem; height: 0.9rem; align-self: center; color: var(--ink-soft); }
+.ways .source { margin-top: 0.45rem; }
+.entries-toggle { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.1rem 0.5rem; border-radius: 999px; border: 1px dashed var(--ink-soft);
+  background: none; color: var(--ink-soft); font: inherit; font-size: 0.78rem; cursor: pointer; }
+.entries-toggle .ico { width: 0.85rem; height: 0.85rem; }
+.entries-toggle::after { content: "▾"; transition: transform 0.15s; }
+.entries-toggle[aria-expanded="true"]::after { transform: rotate(180deg); }
+.entry-row { padding-top: 0.35rem; padding-bottom: 0.35rem; background: color-mix(in srgb, var(--paper) 55%, transparent); }
+.entry-row .pos { font-size: 1rem; }
+.entry-row .name { font-weight: 500; font-size: 0.92rem; }
+.entry-row .name > .ico { width: 0.95rem; height: 0.95rem; color: var(--ink-soft); }
+.entry-row .score { font-size: 1.2rem; font-weight: 600; color: var(--ink-soft); }
+.entry-row.is-far { opacity: 0.65; }
 .offer-form { margin-top: 0.6rem; max-width: 460px; }
 .offer-form .field input, .offer-form .field select { background: var(--paper); }
 

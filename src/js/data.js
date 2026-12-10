@@ -10,10 +10,15 @@ SKI.RESORTS = [
     lat: 42.6995, lon: 0.9343, base: 1500, top: 2610, km: 170, lifts: 36, lodging: 55, quality: 5,
     season: [12, 4], url: "https://www.baqueira.es",
     notes: "Spain's best all-rounder. The Aran valley catches Atlantic storms, so it often has the most snow in the Spanish Pyrenees. Beret is great for groups of mixed level; Bonaigua and Baciver have the steepest skiing. Expensive and very busy on puentes, so go midweek if you can." },
-  { id: "formigal", name: "Formigal-Panticosa", country: "ES", area: "Valle de Tena, Huesca", region: "pyr-atl",
-    lat: 42.7742, lon: -0.3628, base: 1500, top: 2250, km: 178, lifts: 38, lodging: 40, quality: 4,
+  // Formigal and Panticosa share one Aramón ticket but sit 25 minutes apart by road, so each is its own resort
+  { id: "formigal", name: "Formigal", country: "ES", area: "Valle de Tena, Huesca", region: "pyr-atl",
+    lat: 42.7742, lon: -0.3628, base: 1500, top: 2250, km: 143, lifts: 21, lodging: 40, quality: 4,
     season: [12, 4], url: "https://www.aramon.com",
-    notes: "Huge, cruisy terrain and the best value of the big resorts. Exposed to wind, so check the wind forecast. Aramón's online prices are usually well below the window price. The après in Formigal and Sallent is lively." },
+    notes: "Huge, cruisy terrain and the best value of the big resorts. Exposed to wind, so check the wind forecast. Aramón's online prices are usually well below the window price. The après in Formigal and Sallent is lively. The ticket also covers Panticosa, 25 minutes away by car." },
+  { id: "panticosa", name: "Panticosa", country: "ES", area: "Valle de Tena, Huesca", region: "pyr-atl",
+    lat: 42.7237, lon: -0.2844, base: 1150, top: 2200, km: 35, lifts: 15, lodging: 40, quality: 3,
+    season: [12, 4], url: "https://www.aramon.com",
+    notes: "Smaller and more sheltered than Formigal, with a gondola up from the village and runs through the trees, handy on windy days. Same Aramón ticket as Formigal, 25 minutes away by car." },
   { id: "cerler", name: "Cerler", country: "ES", area: "Benasque, Huesca", region: "pyr-cen",
     lat: 42.5888, lon: 0.5372, base: 1500, top: 2630, km: 80, lifts: 19, lodging: 38, quality: 3.5,
     season: [12, 4], url: "https://www.aramon.com",
@@ -23,19 +28,19 @@ SKI.RESORTS = [
     season: [12, 4], url: "https://candanchu.com/es/forfait-conjunto-astun-candanchu",
     notes: "Two resorts 3 km apart with one shared pass. A shuttle bus links them in about 10 minutes, so treat them as one area. Astún has the modern lifts and a high base; Candanchú has the steeper, classic terrain. Jaca and Canfranc are good bases. Routes go to Candanchú, on the main road." },
   { id: "boi", name: "Boí Taüll", country: "ES", area: "Vall de Boí, Lleida", region: "pyr-cen",
-    lat: 42.4766, lon: 0.8714, base: 2020, top: 2751, km: 45, lifts: 12, lodging: 35, quality: 3,
+    lat: 42.4766, lon: 0.8714, routeLat: 42.4791, routeLon: 0.8697, base: 2020, top: 2751, km: 45, lifts: 12, lodging: 35, quality: 3,
     season: [12, 4], url: "https://www.boitaullresort.com",
     notes: "It has the highest skiing in the Pyrenees, so snow holds late. Small, with Romanesque churches in the valley for a rest day." },
   { id: "portaine", name: "Port Ainé", country: "ES", area: "Pallars Sobirà, Lleida", region: "pyr-cen",
-    lat: 42.4267, lon: 1.2003, base: 1650, top: 2440, km: 27, lifts: 7, lodging: 32, quality: 2.5,
+    lat: 42.4267, lon: 1.2003, routeLat: 42.4281, routeLon: 1.2082, base: 1650, top: 2440, km: 27, lifts: 7, lodging: 32, quality: 2.5,
     season: [12, 4], url: "https://www.portaine.cat",
     notes: "A good-value family resort. Combine it with Espot on the same Pallars pass." },
   { id: "espot", name: "Espot", country: "ES", area: "Pallars Sobirà, Lleida", region: "pyr-cen",
-    lat: 42.5631, lon: 1.0858, base: 1500, top: 2320, km: 26, lifts: 7, lodging: 32, quality: 2.5,
+    lat: 42.5631, lon: 1.0858, routeLat: 42.5638, routeLon: 1.0925, base: 1500, top: 2320, km: 26, lifts: 7, lodging: 32, quality: 2.5,
     season: [12, 4], url: "https://www.espotesqui.cat",
     notes: "Small, wooded and pretty. Useful on stormy days when exposed resorts close lifts." },
   { id: "molina", name: "La Molina + Masella", country: "ES", area: "Cerdanya, Girona", region: "pyr-med",
-    lat: 42.3400, lon: 1.9200, base: 1600, top: 2537, km: 141, lifts: 32, lodging: 40, quality: 3.5,
+    lat: 42.3400, lon: 1.9200, routeLat: 42.3351, routeLon: 1.9338, base: 1600, top: 2537, km: 141, lifts: 32, lodging: 40, quality: 3.5,
     season: [12, 4], url: "https://www.lamolina.cat",
     notes: "It is the closest big area to Barcelona, about 2h. It relies on snowmaking because Mediterranean storms are less frequent, and Masella's forested slopes keep snow well. It is packed at weekends." },
   { id: "portdelcomte", name: "Port del Comte", country: "ES", area: "Solsonès, Lleida", region: "pyr-med",
@@ -57,11 +62,11 @@ SKI.RESORTS = [
     season: [12, 4], url: "https://www.grandvalira.com",
     notes: "The biggest area in the Pyrenees, with excellent snowmaking and lift system. Stay in Soldeu or El Tarter for the best skiing. Pas de la Casa is the party base. Lodging and food are cheaper than Baqueira, and you can stock up on duty-free." },
   { id: "palarinsal", name: "Pal Arinsal", country: "AD", area: "La Massana, Andorra", region: "pyr-cen",
-    lat: 42.5600, lon: 1.4900, base: 1550, top: 2560, km: 63, lifts: 30, lodging: 35, quality: 3.5,
+    lat: 42.5600, lon: 1.4900, routeLat: 42.5387, routeLon: 1.4924, base: 1550, top: 2560, km: 63, lifts: 30, lodging: 35, quality: 3.5,
     season: [12, 4], url: "https://www.palarinsal.com",
     notes: "Forested Pal is the place on bad-visibility days, and Arinsal has the snow park. Cheaper lodging in La Massana." },
   { id: "arcalis", name: "Ordino Arcalís", country: "AD", area: "Ordino, Andorra", region: "pyr-atl",
-    lat: 42.6339, lon: 1.4846, base: 1940, top: 2625, km: 30, lifts: 13, lodging: 35, quality: 4,
+    lat: 42.6339, lon: 1.4846, routeLat: 42.6321, routeLon: 1.4871, base: 1940, top: 2625, km: 30, lifts: 13, lodging: 35, quality: 4,
     season: [12, 4], url: "https://www.ordinoarcalis.com",
     notes: "This is Andorra's freeride spot, and it catches more snow than the rest of the country. Few pistes but lots of terrain. It is the pick for a powder day." },
 
@@ -83,7 +88,7 @@ SKI.RESORTS = [
     season: [12, 4], url: "https://www.cauterets.com",
     notes: "It has one of the longest seasons in the Pyrenees thanks to heavy Atlantic snowfall. Reach it by gondola from the spa town." },
   { id: "gourette", name: "Gourette", country: "FR", area: "Pyrénées-Atlantiques", region: "pyr-atl",
-    lat: 43.0560, lon: -0.3350, base: 1350, top: 2450, km: 42, lifts: 15, lodging: 33, quality: 3,
+    lat: 42.9580, lon: -0.3325, routeLat: 42.9624, routeLon: -0.3378, base: 1350, top: 2450, km: 42, lifts: 15, lodging: 33, quality: 3,
     season: [12, 4], url: "https://www.gourette.com",
     notes: "It gets the first big Atlantic dumps and has good steeps. Easy from Pamplona or Bilbao via Oloron." },
   { id: "fontromeu", name: "Font-Romeu", country: "FR", area: "Pyrénées-Orientales", region: "pyr-med",
@@ -101,11 +106,11 @@ SKI.RESORTS = [
     season: [12, 4], url: "https://sierranevada.es",
     notes: "It is the southernmost big resort in Europe and the highest in Spain, which makes it the go-to for the south and a spring classic: ski in the morning and reach the coast in the afternoon. Storms are infrequent but big, and the wind can close the top. It is very busy on Andalusian holidays." },
   { id: "valdezcaray", name: "Valdezcaray", country: "ES", area: "La Rioja", region: "central-north",
-    lat: 42.2647, lon: -3.0153, base: 1530, top: 2125, km: 22, lifts: 9, lodging: 30, quality: 2,
+    lat: 42.2525, lon: -2.9693, base: 1530, top: 2125, km: 22, lifts: 9, lodging: 30, quality: 2,
     season: [12, 3], url: "https://www.valdezcaray.es",
     notes: "A handy day trip from Bilbao, Logroño or Burgos. Low and short-seasoned, so go after a storm." },
   { id: "altocampoo", name: "Alto Campoo", country: "ES", area: "Cantabria", region: "central-north",
-    lat: 43.0372, lon: -4.3767, base: 1650, top: 2175, km: 27, lifts: 12, lodging: 30, quality: 2.5,
+    lat: 43.0372, lon: -4.3767, routeLat: 43.0373, routeLon: -4.3715, base: 1650, top: 2175, km: 27, lifts: 12, lodging: 30, quality: 2.5,
     season: [12, 3], url: "https://altocampoo.com",
     notes: "Cantabrian snow comes in big bursts. It has a wild setting and is good for Santander, Bilbao and Burgos." },
   { id: "sanisidro", name: "San Isidro", country: "ES", area: "León", region: "central-north",
@@ -113,7 +118,7 @@ SKI.RESORTS = [
     season: [12, 3], url: "https://www.dipuleon.es",
     notes: "The biggest in the Cantabrian range and cheap. The best option from Asturias and León." },
   { id: "manzaneda", name: "Manzaneda", country: "ES", area: "Ourense", region: "central-north",
-    lat: 42.2580, lon: -7.2570, base: 1500, top: 1780, km: 14, lifts: 7, lodging: 30, quality: 1.5,
+    lat: 42.2725, lon: -7.2881, base: 1500, top: 1780, km: 14, lifts: 7, lodging: 30, quality: 1.5,
     season: [1, 3], url: "https://www.manzaneda.com",
     notes: "This is Galicia's only resort. It is very low, so treat it as a fun day out rather than a trip." },
   { id: "pinilla", name: "La Pinilla", country: "ES", area: "Segovia", region: "central-north",
@@ -121,11 +126,11 @@ SKI.RESORTS = [
     season: [12, 3], url: "https://lapinilla.es", closedSeasons: ["2026/27"],
     notes: "Under 2h from Madrid, with a reasonable vertical. It depends on snowmaking in dry years." },
   { id: "valdesqui", name: "Valdesquí", country: "ES", area: "Madrid", region: "central-north",
-    lat: 40.8000, lon: -3.9600, base: 1860, top: 2278, km: 20, lifts: 11, lodging: 0, quality: 2,
+    lat: 40.8000, lon: -3.9600, routeLat: 40.8042, routeLon: -3.9704, base: 1860, top: 2278, km: 20, lifts: 11, lodging: 0, quality: 2,
     season: [12, 3], url: "https://www.valdesqui.es",
     notes: "It is Madrid's day-trip resort, about 1h15. Weekends are saturated and parking fills early, so go midweek or arrive by 8:30. No lodging needed." },
   { id: "covatilla", name: "La Covatilla", country: "ES", area: "Béjar, Salamanca", region: "central-north",
-    lat: 40.3567, lon: -5.7194, base: 1980, top: 2380, km: 20, lifts: 7, lodging: 28, quality: 2,
+    lat: 40.3564, lon: -5.6907, base: 1980, top: 2380, km: 20, lifts: 7, lodging: 28, quality: 2,
     season: [12, 3], url: "https://www.sierradebejar-lacovatilla.com",
     notes: "Small but high. It suits Salamanca, Extremadura and western Madrid." },
   { id: "javalambre", name: "Javalambre", country: "ES", area: "Teruel", region: "central-north",
@@ -134,7 +139,7 @@ SKI.RESORTS = [
     notes: "It is the closest snow to Valencia, about 2h. Cold and dry, so snowmaking does the work." },
 
   // ---------- Alps (long trip) ----------
-  { id: "3vallees", name: "Les 3 Vallées (Val Thorens)", country: "FR", area: "Savoie, Alps", region: "alps",
+  { id: "3vallees", name: "Les 3 Vallées", country: "FR", area: "Savoie, Alps", region: "alps",
     lat: 45.2981, lon: 6.5800, base: 1300, top: 3230, km: 600, lifts: 155, lodging: 75, quality: 5,
     season: [11, 5], url: "https://www.les3vallees.com",
     notes: "This is the world's largest linked area. Worth it for a week-long trip, not a weekend. Flying to Geneva or Lyon and transferring (about 3h) often beats the 9h+ drive from Barcelona." },
@@ -151,11 +156,11 @@ SKI.RESORTS = [
     lat: 44.9325, lon: 6.5926, base: 1200, top: 2800, km: 250, lifts: 59, lodging: 55, quality: 4,
     season: [12, 4], url: "https://www.serre-chevalier.com",
     notes: "A long valley of linked villages above Briançon, a real town with cheaper beds. Much of it is wooded, so it stays skiable when it snows or the wind blows." },
-  { id: "montgenevre", name: "Montgenèvre (Via Lattea)", country: "FR", area: "Hautes-Alpes, Alps", region: "alps",
+  { id: "montgenevre", name: "Via Lattea", country: "FR", area: "Hautes-Alpes, Alps", region: "alps",
     lat: 44.9312, lon: 6.7218, base: 1538, top: 2789, km: 400, lifts: 69, lodging: 55, quality: 4,
     season: [12, 4], url: "https://montgenevre.com",
     notes: "A French village on the Italian border, linked to the Via Lattea (Sestriere, Sauze d'Oulx). Storms from Italy often snow here when the rest of the French Alps stays dry." },
-  { id: "foretblanche", name: "La Forêt Blanche (Vars–Risoul)", country: "FR", area: "Hautes-Alpes, Alps", region: "alps",
+  { id: "foretblanche", name: "La Forêt Blanche", country: "FR", area: "Hautes-Alpes, Alps", region: "alps",
     lat: 44.6229, lon: 6.6358, base: 1650, top: 2750, km: 185, lifts: 34, lodging: 50, quality: 3,
     season: [12, 4], url: "https://www.risoul.com",
     notes: "Two linked resorts in the sunny far south of the Alps, among the closest to Spain. Good value, mostly intermediate runs, and plenty of sun." },
@@ -171,7 +176,7 @@ SKI.RESORTS = [
     lat: 45.2989, lon: 6.9293, base: 1300, top: 2800, km: 125, lifts: 28, lodging: 50, quality: 3,
     season: [12, 4], url: "https://www.valcenis.com",
     notes: "A quiet, family resort in old Maurienne villages near Italy. Cheaper and calmer than the big Tarentaise areas, with long cruising runs." },
-  { id: "paradiski", name: "Paradiski (La Plagne, Les Arcs)", country: "FR", area: "Savoie, Alps", region: "alps",
+  { id: "paradiski", name: "Paradiski", country: "FR", area: "Savoie, Alps", region: "alps",
     lat: 45.5059, lon: 6.6744, base: 1200, top: 3226, km: 425, lifts: 126, lodging: 70, quality: 5,
     season: [12, 4], url: "https://www.paradiski.com",
     notes: "One of the largest linked areas in the world: La Plagne and Les Arcs, joined by the Vanoise Express cable car. The drive is long, so it suits a week rather than a weekend." },
@@ -179,15 +184,64 @@ SKI.RESORTS = [
     lat: 45.2558, lon: 6.2627, base: 1100, top: 2620, km: 275, lifts: 68, lodging: 50, quality: 4,
     season: [12, 4], url: "https://www.sybelles.ski",
     notes: "A big, affordable area in the Maurienne (Le Corbier, La Toussuire, Saint-Sorlin). Mostly red runs and wide open slopes, with less of the Tarentaise price tag." },
-  { id: "avoriaz", name: "Avoriaz (Portes du Soleil)", country: "FR", area: "Haute-Savoie, Alps", region: "alps",
+  { id: "avoriaz", name: "Portes du Soleil", country: "FR", area: "Haute-Savoie, Alps", region: "alps",
     lat: 46.1925, lon: 6.7703, base: 985, top: 2254, km: 580, lifts: 163, lodging: 70, quality: 5,
     season: [12, 4], url: "https://www.portesdusoleil.com",
     notes: "A car-free village at the top of the Portes du Soleil, which crosses into Switzerland. Skis to the door, famous snow parks, and the most snow-sure part of the area." },
-  { id: "grandmassif", name: "Le Grand Massif (Flaine)", country: "FR", area: "Haute-Savoie, Alps", region: "alps",
+  { id: "grandmassif", name: "Le Grand Massif", country: "FR", area: "Haute-Savoie, Alps", region: "alps",
     lat: 46.0069, lon: 6.6904, base: 697, top: 2480, km: 265, lifts: 63, lodging: 60, quality: 4,
     season: [12, 4], url: "https://www.grand-massif.com",
     notes: "Flaine's high bowl gets a lot of snow, and runs drop all the way down to Samoëns and Sixt through the woods. About an hour from Geneva." },
 ];
+
+// Where you can park and get on the lifts, for areas with more than one way in: [id, name, lat, lon].
+// Named ski car parks from OpenStreetMap where it has them (Formigal, Baqueira), else the base village
+// (Nominatim), each checked to sit on a road (OSRM). Every base reaches the whole area on skis or by lift.
+// Hand-picked, so not every car park is here: the ones that change the drive are, those on another road or
+// at another height (Portalet, Pas de la Casa). Two car parks a few minutes apart in one village are one base.
+// A resort not listed here has one way in: routeLat/routeLon, else lat/lon.
+// The drive goes to the base that's quickest for the group, unless the group picks another.
+SKI.BASES = {
+  baqueira: [["1500", "Baqueira 1500", 42.6997, 0.9285], ["orri", "L'Orri", 42.7064, 0.9555], ["beret", "Beret", 42.7278, 0.9631],
+    ["bonaigua", "Bonaigua", 42.6635, 0.9825]],
+  formigal: [["sextas", "Sextas", 42.7758, -0.3731], ["sarrios", "Sarrios", 42.7650, -0.3946], ["anayet", "Anayet", 42.7802, -0.4104],
+    ["portalet", "Portalet", 42.7994, -0.4144]],
+  cerler: [["cerler", "Cerler", 42.5927, 0.5384], ["ampriu", "Ampriu", 42.6244, 0.5430]],
+  "astun-candanchu": [["candanchu", "Candanchú", 42.7854, -0.5267], ["astun", "Astún", 42.8099, -0.5069]],
+  molina: [["molina", "La Molina", 42.3351, 1.9338], ["masella", "Masella", 42.3511, 1.9012]],
+  grandvalira: [["encamp", "Encamp", 42.5360, 1.5836], ["canillo", "Canillo", 42.5668, 1.5978], ["tarter", "El Tarter", 42.5803, 1.6497],
+    ["soldeu", "Soldeu", 42.5768, 1.6678], ["grauroig", "Grau Roig", 42.5369, 1.7018], ["pas", "Pas de la Casa", 42.5447, 1.7335]],
+  palarinsal: [["massana", "La Massana", 42.5442, 1.5164], ["pal", "Pal", 42.5387, 1.4924], ["arinsal", "Arinsal", 42.5721, 1.4844]],
+  grandtourmalet: [["mongie", "La Mongie", 42.9119, 0.1777], ["bareges", "Barèges", 42.8959, 0.0622]],
+  saintlary: [["village", "Saint-Lary village", 42.8169, 0.3220], ["pladadet", "Pla d'Adet", 42.8126, 0.2947], ["espiaube", "Espiaube", 42.8256, 0.2666]],
+  peyragudes: [["peyresourde", "Peyresourde", 42.7965, 0.4379], ["agudes", "Les Agudes", 42.7884, 0.4768]],
+  fontromeu: [["fontromeu", "Font-Romeu", 42.5130, 2.0320], ["p2000", "Pyrénées 2000", 42.5210, 2.0597]],
+  "3vallees": [["courchevel", "Courchevel", 45.4141, 6.6350], ["meribel", "Méribel", 45.3965, 6.5660], ["brides", "Brides-les-Bains", 45.4525, 6.5668],
+    ["menuires", "Les Menuires", 45.3243, 6.5389], ["valthorens", "Val Thorens", 45.2979, 6.5823]],
+  tignes: [["tignes", "Tignes", 45.4697, 6.9076], ["valdisere", "Val d'Isère", 45.4496, 6.9787]],
+  chamonix: [["chamonix", "Chamonix (Brévent)", 45.9231, 6.8700], ["argentiere", "Argentière (Grands Montets)", 45.9838, 6.9299],
+    ["letour", "Le Tour (Balme)", 46.0027, 6.9459], ["houches", "Les Houches", 45.8915, 6.7991]],
+  serrechevalier: [["briancon", "Briançon", 44.8984, 6.6436], ["chantemerle", "Chantemerle", 44.9325, 6.5926],
+    ["villeneuve", "Villeneuve", 44.9480, 6.5600], ["monetier", "Le Monêtier-les-Bains", 44.9761, 6.5099]],
+  montgenevre: [["montgenevre", "Montgenèvre", 44.9312, 6.7218], ["claviere", "Claviere", 44.9388, 6.7503],
+    ["sestriere", "Sestriere", 44.9585, 6.8787], ["sauze", "Sauze d'Oulx", 45.0270, 6.8583]],
+  foretblanche: [["risoul", "Risoul", 44.6229, 6.6358], ["vars", "Vars", 44.5942, 6.6906]],
+  alpedhuez: [["alpe", "Alpe d'Huez", 45.0924, 6.0699], ["oz", "Oz-en-Oisans", 45.1406, 6.0516], ["vaujany", "Vaujany", 45.1576, 6.0784], ["auris", "Auris", 45.0497, 6.0877]],
+  valcenis: [["lanslevillard", "Lanslevillard", 45.2989, 6.9293], ["lanslebourg", "Lanslebourg", 45.2510, 6.9325], ["termignon", "Termignon", 45.2769, 6.8169]],
+  paradiski: [["plagne", "La Plagne", 45.5059, 6.6744], ["montchavin", "Montchavin", 45.5599, 6.7366], ["vallandry", "Peisey-Vallandry", 45.5759, 6.8134],
+    ["arcs", "Les Arcs 1800", 45.5734, 6.7788], ["bourg", "Bourg-Saint-Maurice", 45.6186, 6.7695]],
+  sybelles: [["toussuire", "La Toussuire", 45.2558, 6.2627], ["corbier", "Le Corbier", 45.2402, 6.2682],
+    ["stsorlin", "Saint-Sorlin-d'Arves", 45.2214, 6.2290], ["stjean", "Saint-Jean-d'Arves", 45.2062, 6.2731]],
+  avoriaz: [["avoriaz", "Avoriaz", 46.1925, 6.7703], ["morzine", "Morzine", 46.1800, 6.7091], ["lesgets", "Les Gets", 46.1551, 6.6633], ["chatel", "Châtel", 46.2672, 6.8413]],
+  grandmassif: [["flaine", "Flaine", 46.0069, 6.6904], ["carroz", "Les Carroz", 46.0255, 6.6384], ["samoens", "Samoëns", 46.0834, 6.7269], ["morillon", "Morillon", 46.0838, 6.6773]],
+};
+// r.bases: [{ id, key, name, lat, lon }]; key ("grandvalira/soldeu") names the base in routes and tolls.
+// A resort with one way in gets one base whose key is the resort's id, so its cached routes still fit.
+SKI.RESORTS.forEach(r => {
+  const list = SKI.BASES[r.id];
+  r.bases = list ? list.map(([id, name, lat, lon]) => ({ id, key: `${r.id}/${id}`, name, lat, lon }))
+    : [{ id: "", key: r.id, name: r.name, lat: r.routeLat ?? r.lat, lon: r.routeLon ?? r.lon }];
+});
 
 // Adult 1-day lift pass, researched 10 December 2026 from each resort's own tariff page where it could be
 // read. Never estimated: each figure comes from the linked source, and `verified` is false when it isn't
@@ -296,16 +350,16 @@ SKI.PRICES = {
   chamonix: { eur: 61.2, low: 49, dynamic: true, kind: "dynamic", season: "2026/27", verified: true, src: "https://domaineschamonix.montblancnaturalresort.com/fr/billetterie/chamonix-lepass",
     note: "Le Pass, dynamic: 49 to 61,20 € for adults. Mont-Blanc Unlimited, with Courmayeur and more, is 75 to 104 €." },
 };
+// one Aramón ticket for Formigal and Panticosa: the very same price, calendar and note
+SKI.PRICES.panticosa = SKI.PRICES.formigal;
 SKI.RESORTS.forEach(r => { r.price = SKI.PRICES[r.id] || { eur: null, verified: false, note: "No price found." }; r.pass = r.price.eur; });
 
 // Skiresort.info scores (December 2026): one worldwide 5-star scale, the same 18 criteria for every
 // resort. "test" = full on-site test; "evaluation" = computed from facts (size, slopes, lifts) only.
 SKI.RATINGS = {
   "baqueira": { stars: 4.2, kind: "test", url: "https://www.skiresort.com/en/ski-resort/baqueira-beret/test-report/" },
-  "formigal": { parts: [
-    { name: "Formigal", stars: 4.0, kind: "test", km: 143, url: "https://www.skiresort.com/en/ski-resort/formigal/" },
-    { name: "Panticosa", stars: 3.1, kind: "evaluation", km: 35, url: "https://www.skiresort.com/en/ski-resort/panticosa/" },
-  ] },
+  "formigal": { stars: 4.0, kind: "test", url: "https://www.skiresort.com/en/ski-resort/formigal/" },
+  "panticosa": { stars: 3.1, kind: "evaluation", url: "https://www.skiresort.com/en/ski-resort/panticosa/" },
   "cerler": { stars: 4.0, kind: "test", url: "https://www.skiresort.com/en/ski-resort/cerler/test-report/" },
   "astun-candanchu": { parts: [
     { name: "Astún", stars: 3.2, kind: "evaluation", km: 50, url: "https://www.skiresort.com/en/ski-resort/astun/" },
@@ -386,6 +440,8 @@ SKI.FACTS = {
   ],
   "formigal": [
     { name: "Formigal", km: 143, easy: 48, intermediate: 75, difficult: 20, lifts: 21, elevation: [1501, 2265], url: "https://www.skiresort.com/en/ski-resort/formigal/" },
+  ],
+  "panticosa": [
     { name: "Panticosa", km: 35, easy: 11, intermediate: 21, difficult: 3, lifts: 15, elevation: [1146, 2204], url: "https://www.skiresort.com/en/ski-resort/panticosa/" },
   ],
   "cerler": [
@@ -560,7 +616,7 @@ const CAT = {
   alps: [["FR-ZA", 1], ["FR-ZB", 1], ["FR-ZC", 1]],
 };
 SKI.CATCHMENT = {
-  baqueira: CAT.aran, formigal: CAT.aragon, cerler: [...CAT.aragon.filter(([r]) => r !== "ES-CT"), ["ES-CT", 0.5]], "astun-candanchu": CAT.aragon,
+  baqueira: CAT.aran, formigal: CAT.aragon, panticosa: CAT.aragon, cerler: [...CAT.aragon.filter(([r]) => r !== "ES-CT"), ["ES-CT", 0.5]], "astun-candanchu": CAT.aragon,
   boi: CAT.catalan, portaine: CAT.catalan, espot: CAT.catalan, molina: CAT.catalan, portdelcomte: CAT.catalan, nuria: CAT.catalan, vallter: CAT.catalan,
   grandvalira: CAT.andorra, palarinsal: CAT.andorra, arcalis: CAT.andorra,
   grandtourmalet: CAT.frWest, saintlary: CAT.frWest, peyragudes: CAT.frWest, cauterets: CAT.frWest, gourette: CAT.frWest,
@@ -581,7 +637,7 @@ SKI.CATCHMENT = {
 // high: most of the main runs can be made from scratch in a dry winter; medium: key runs and links;
 // low: little, so the resort depends on natural snow. Our judgement, not official figures.
 SKI.SNOWMAKING = {
-  baqueira: "medium", formigal: "medium", cerler: "medium", "astun-candanchu": "medium",
+  baqueira: "medium", formigal: "medium", panticosa: "medium", cerler: "medium", "astun-candanchu": "medium",
   boi: "medium", portaine: "medium", espot: "medium", molina: "high", portdelcomte: "medium",
   nuria: "medium", vallter: "medium", grandvalira: "high", palarinsal: "high", arcalis: "low",
   grandtourmalet: "medium", saintlary: "medium", peyragudes: "medium", cauterets: "low", gourette: "medium",

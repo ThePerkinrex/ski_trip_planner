@@ -6,7 +6,8 @@ var SKI = window.SKI = window.SKI || {};
     es: {
       notes: {
         baqueira: "La más completa de España. El valle de Arán recoge los temporales atlánticos, así que suele tener la mayor cantidad de nieve del Pirineo español. Beret es ideal para grupos de nivel mixto; Bonaigua y Baciver tienen lo más empinado. Cara y llenísima en puentes: mejor entre semana si podéis.",
-        formigal: "Enorme, con mucho terreno cómodo y la mejor relación calidad-precio de las grandes. Expuesta al viento, así que mirad la previsión de viento. Los precios online de Aramón suelen quedar muy por debajo de la taquilla. El après-ski en Formigal y Sallent es animado.",
+        formigal: "Enorme, con mucho terreno cómodo y la mejor relación calidad-precio de las grandes. Expuesta al viento, así que mirad la previsión de viento. Los precios online de Aramón suelen quedar muy por debajo de la taquilla. El après-ski en Formigal y Sallent es animado. El forfait vale también para Panticosa, a 25 minutos en coche.",
+        panticosa: "Más pequeña y resguardada que Formigal, con telecabina desde el pueblo y pistas entre árboles, útil los días de viento. Mismo forfait de Aramón que Formigal, a 25 minutos en coche.",
         cerler: "Alta y tranquila, con Benasque como pueblo base precioso. Buena fiabilidad de nieve arriba; la carretera de acceso desde el sur es larga.",
         "astun-candanchu": "Dos estaciones a 3 km con un forfait conjunto. Un bus lanzadera las une en unos 10 minutos, así que cuentan como una sola. Astún tiene los remontes modernos y la cota base alta; Candanchú, el terreno clásico y más empinado. Jaca y Canfranc son buenas bases. Las rutas van a Candanchú, en la carretera principal.",
         boi: "Tiene el esquí más alto del Pirineo, así que la nieve aguanta hasta tarde. Pequeña, con iglesias románicas en el valle para un día de descanso.",
@@ -124,7 +125,8 @@ var SKI = window.SKI = window.SKI || {};
     ca: {
       notes: {
         baqueira: "La més completa d'Espanya. La Vall d'Aran rep els temporals atlàntics, així que sovint té més neu que la resta del Pirineu espanyol. Beret és ideal per a grups de nivell mixt; Bonaigua i Baciver tenen el més dret. Cara i plena a vessar els ponts: millor entre setmana si podeu.",
-        formigal: "Enorme, amb molt terreny còmode i la millor relació qualitat-preu de les grans. Exposada al vent, així que mireu la previsió de vent. Els preus en línia d'Aramón solen quedar molt per sota de la taquilla. L'après-ski a Formigal i Sallent és animat.",
+        formigal: "Enorme, amb molt terreny còmode i la millor relació qualitat-preu de les grans. Exposada al vent, així que mireu la previsió de vent. Els preus en línia d'Aramón solen quedar molt per sota de la taquilla. L'après-ski a Formigal i Sallent és animat. El forfet també val per a Panticosa, a 25 minuts en cotxe.",
+        panticosa: "Més petita i arrecerada que Formigal, amb telecabina des del poble i pistes entre arbres, útil els dies de vent. Mateix forfet d'Aramón que Formigal, a 25 minuts en cotxe.",
         cerler: "Alta i tranquil·la, amb Benasc com a poble base preciós. Bona fiabilitat de neu a dalt; la carretera d'accés des del sud és llarga.",
         "astun-candanchu": "Dues estacions a 3 km amb un forfet conjunt. Un bus llançadora les uneix en uns 10 minuts, així que compten com una de sola. Astún té els remuntadors moderns i la cota base alta; Candanchú, el terreny clàssic i més dret. Jaca i Canfranc són bones bases. Les rutes van a Candanchú, a la carretera principal.",
         boi: "Té l'esquí més alt del Pirineu, així que la neu aguanta fins tard. Petita, amb esglésies romàniques a la vall per a un dia de descans.",

@@ -16,7 +16,8 @@ const CACHE = path.join(__dirname, ".cache", "openskimap-ski_areas.geojson");
 // resort id -> part name (as in SKI.FACTS) -> OpenStreetMap ids of the ski areas that make it up
 const AREAS = {
   baqueira: { "Baqueira Beret": ["relation/2924735"] },
-  formigal: { Formigal: ["relation/2946764"], Panticosa: ["relation/3545063"] },
+  formigal: { Formigal: ["relation/2946764"] },
+  panticosa: { Panticosa: ["relation/3545063"] },
   cerler: { Cerler: ["relation/2927134"] },
   "astun-candanchu": { "Astún": ["relation/4631874"], "Candanchú": ["relation/4631868"] },
   boi: { "Boí Taüll": ["relation/2928027"] },

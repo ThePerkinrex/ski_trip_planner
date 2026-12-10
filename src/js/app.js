@@ -60,7 +60,7 @@ var SKI = window.SKI = window.SKI || {};
       weights: { snow: 2, certainty: 3, drive: 3, cost: 2, terrain: 2, crowds: 1 },
       maxDrive: 7,
       regions: { ES: true, AD: true, FR: true, alps: false },
-      offers: [], useOffer: {},
+      offers: [], useOffer: {}, useBase: {},
     };
   }
 
@@ -83,6 +83,9 @@ var SKI = window.SKI = window.SKI || {};
     if (!Number.isFinite(s.nights)) out.nights = out.days;
     out.offers = Array.isArray(s.offers) ? s.offers : [];
     out.useOffer = s.useOffer && typeof s.useOffer === "object" ? s.useOffer : {};
+    out.useBase = s.useBase && typeof s.useBase === "object" ? s.useBase : {};
+    // stays located before resorts had several ways in: find them again, to route them to the nearest one
+    out.offers.forEach(o => { if (o.where && !o.where.bases) delete o.where; });
     out.friends.forEach(f => { if (!out.cars.some(c => c.id === f.car)) f.car = out.cars[0].id; });
     delete out.perCar; delete out.costPerKm;
     return out;
@@ -110,7 +113,7 @@ var SKI = window.SKI = window.SKI || {};
   let tollRun = 0;
 
   // ---------- network ----------
-  async function loadRoutes() {
+  function homeOrigins() {
     const origins = [];
     const seen = new Set();
     for (const f of state.friends) {
@@ -118,10 +121,16 @@ var SKI = window.SKI = window.SKI || {};
       const key = SKI.originKey(f.place);
       if (!seen.has(key)) { seen.add(key); origins.push({ key, lat: f.place.lat, lon: f.place.lon }); }
     }
+    return origins;
+  }
+  // everywhere the cars might drive to: every way into every resort, and every stay found on the map
+  const destinations = () => [...SKI.RESORTS.flatMap(r => r.bases), ...state.offers.map(SKI.stayDest).filter(Boolean)];
+  async function loadRoutes() {
+    const origins = homeOrigins();
     if (!origins.length) { data.drive = {}; data.legs = {}; render(); return; }
     status.routes = "loading"; renderStatus();
     try {
-      const [drive, legs] = await Promise.all([SKI.getDriveMatrix(origins, SKI.RESORTS), SKI.getLegMatrix(origins)]);
+      const [drive, legs] = await Promise.all([SKI.getDriveMatrix(origins, destinations()), SKI.getLegMatrix(origins)]);
       data.drive = drive; data.legs = legs;
       status.routes = "ok";
     } catch (e) {
@@ -129,20 +138,38 @@ var SKI = window.SKI = window.SKI || {};
       status.routes = "error";
     }
     render();
-    if (status.routes === "ok") loadTolls(origins);
   }
   /**
-   * Tolled stretches for every home town to every resort shown, and between home towns (for pickups).
-   * One request a second, so they load in the background: best-ranked resorts first, redrawing as they come.
+   * Tolled stretches from every home town to where each resort's cars go (its chosen way in, or the stay
+   * in use), to every stay found, and between home towns (for pickups). One request a second, so they load
+   * in the background: best-ranked resorts first, redrawing as they come.
    */
-  async function loadTolls(origins) {
-    const run = ++tollRun;
-    const shown = [...rows].map(x => x.r);
-    const resorts = [...shown, ...SKI.RESORTS.filter(r => !shown.includes(r))].filter(r => state.regions[SKI.regionGroup(r)]);
-    const pairs = [
+  const tollQueued = new Set(), tollFailed = new Set();
+  const pairKey = p => `${p.fromKey}>${p.toKey}`;
+  function tollPairs() {
+    const origins = homeOrigins();
+    if (!origins.length || status.routes !== "ok") return [];
+    const dests = new Map();
+    rows.forEach(x => {
+      const b = x.dest.kind === "base" ? x.dest.base : SKI.stayDest(x.dest.offer);
+      dests.set(x.dest.key, { lat: b.lat, lon: b.lon });
+    });
+    rows.forEach(x => x.cost.offers.forEach(p => { const d = SKI.stayDest(p.o); if (d) dests.set(d.key, d); }));
+    // then every other way in, so they can be compared with tolls too
+    rows.forEach(x => x.r.bases.forEach(b => { if (!dests.has(b.key)) dests.set(b.key, b); }));
+    return [
       ...origins.flatMap(a => origins.filter(b => b !== a).map(b => ({ fromKey: a.key, toKey: b.key, a, b }))),
-      ...resorts.flatMap(r => origins.map(o => ({ fromKey: o.key, toKey: r.id, a: o, b: { lat: r.routeLat ?? r.lat, lon: r.routeLon ?? r.lon } }))),
-    ].filter(p => !SKI.cachedTolls(p.fromKey, p.toKey));
+      ...[...dests].flatMap(([key, d]) => origins.map(o => ({ fromKey: o.key, toKey: key, a: o, b: d }))),
+    ].filter(p => !SKI.cachedTolls(p.fromKey, p.toKey) && !tollFailed.has(pairKey(p)));
+  }
+  // after a redraw: start fetching if the cars now go somewhere whose tolls aren't known or on their way
+  function ensureTolls() {
+    if (tollPairs().some(p => !tollQueued.has(pairKey(p)))) loadTolls();
+  }
+  async function loadTolls() {
+    const run = ++tollRun;
+    const pairs = tollPairs();
+    tollQueued.clear(); pairs.forEach(p => tollQueued.add(pairKey(p)));
     if (!pairs.length) return;
     Object.assign(tollProgress, { done: 0, of: pairs.length });
     status.tolls = "loading"; renderStatus();
@@ -153,6 +180,9 @@ var SKI = window.SKI = window.SKI || {};
       if (++pending >= 4) { pending = 0; render(); } else renderStatus();
     }, () => run !== tollRun);
     if (run !== tollRun) return;
+    // don't ask again for pairs the server couldn't answer, or every redraw would start over
+    pairs.filter(p => !SKI.cachedTolls(p.fromKey, p.toKey)).forEach(p => tollFailed.add(pairKey(p)));
+    tollQueued.clear();
     status.tolls = "ok"; render();
   }
   async function load(kind, fn) {
@@ -179,6 +209,7 @@ var SKI = window.SKI = window.SKI || {};
         try { o.where = r ? await SKI.locateStay(o.town, r) : null; }
         catch (e) { console.warn("stay", o.town, e); o.where = null; }
         locating.delete(o.id); save(); render();
+        if (o.where) loadRoutes(); // the drive from home to it
         await new Promise(res => setTimeout(res, 1100));
       }
     } finally { locatingBusy = false; }
@@ -564,14 +595,19 @@ var SKI = window.SKI = window.SKI || {};
   }
 
   // how far a stay is from the lifts: a short line with a car icon, or why we can't say yet
+  const baseOf = (r, id) => r.bases.find(b => b.id === id);
   function commuteText(o) {
     if (!o.town) return t("commuteNoTown");
     if (locating.has(o.id) || o.where === undefined) return t("commuteFinding");
     if (!o.where) return t("commuteNotFound", { town: o.town });
-    if (o.where.km <= SKI.WALK_KM) return t("commuteWalk");
-    return t("commuteDrive", { km: o.where.km < 10 ? o.where.km.toFixed(1) : Math.round(o.where.km), min: Math.max(1, Math.round(o.where.hours * 60)) });
+    const leg = SKI.stayCommute(o), r = SKI.RESORTS.find(z => z.id === o.resortId);
+    const base = r && r.bases.length > 1 ? baseOf(r, SKI.stayBase(o)) : null;
+    if (leg.km <= SKI.WALK_KM) return base ? t("commuteWalkAt", { base: base.name }) : t("commuteWalk");
+    const v = { km: leg.km < 10 ? leg.km.toFixed(1) : Math.round(leg.km), min: Math.max(1, Math.round(leg.hours * 60)) };
+    return base ? t("commuteDriveTo", { ...v, base: base.name }) : t("commuteDrive", v);
   }
-  const commuteBadge = o => `<span class="badge b-stay" data-tip="${esc(o.where ? t("commuteTip", { name: o.where.name }) : "")}">${icon(o.where && o.where.km <= SKI.WALK_KM ? "walk" : "car")}${esc(commuteText(o))}</span>`;
+  const isWalk = o => { const leg = SKI.stayCommute(o); return leg && leg.km <= SKI.WALK_KM; };
+  const commuteBadge = o => `<span class="badge b-stay" data-tip="${esc(o.where ? t("commuteTip", { name: o.where.name }) : "")}">${icon(isWalk(o) ? "walk" : "car")}${esc(commuteText(o))}</span>`;
   // "we found somewhere to stay here": shown once the group has added an offer for the resort
   const staysFor = id => (state.offers || []).filter(o => o.resortId === id);
   function staysBadge(x) {
@@ -580,9 +616,35 @@ var SKI = window.SKI = window.SKI || {};
     const tip = t(x.cost.offer ? "staysTipUsed" : "staysTip", { list: offers.map(offerText).join(" · ") });
     return `<span class="badge b-stay" data-tip="${esc(tip)}">${icon("bed")}${esc(t("staysN", { n: offers.length }))}</span>`;
   }
+  // where the cars go: a stay the group found, or which way into a resort that has several
+  function destText(x) {
+    if (!x.routesReady) return "";
+    if (x.dest.kind === "stay") return t("toStay", { name: x.dest.name });
+    return x.r.bases.length > 1 ? t("viaBase", { name: x.dest.name, n: x.r.bases.length }) : "";
+  }
+  // ways into a big area, shown under its row when unfolded (kept unfolded across redraws)
+  const openEntries = new Set();
+  function entriesToggle(x) {
+    if (x.r.bases.length < 2) return "";
+    const open = openEntries.has(x.r.id);
+    return `<button type="button" class="entries-toggle" data-entries="${x.r.id}" aria-expanded="${open}">${icon("pin")}${esc(t("entriesN", { n: x.r.bases.length }))}</button>`;
+  }
+  function entryRow(x, e) {
+    const current = x.dest.kind === "base" && e.base === x.dest.base;
+    const tag = x.pickedBase === e.base ? t("entryPicked") : e === x.bestEntry && !x.pickedBase ? t("entryBest") : "";
+    const facts = [e.trip.routesReady ? esc(t("longestDrive", { h: fmtH(e.trip.maxH) })) : "–", esc(t("perPerson", { e: eur(e.total) }))];
+    if (e.tollsPending) facts.push(esc(t("entryTollsPending")));
+    if (e.tooFar) facts.push(`<span class="closed-tag">${esc(t("entryTooFar"))}</span>`);
+    return `<li class="rank-row entry-row${e.tooFar ? " is-far" : ""}" tabindex="0" data-id="${x.r.id}" data-base="${e.base.id}" aria-current="${current && x.r.id === selectedId}">
+      <span class="pos" aria-hidden="true">↳</span>
+      <div><div class="name">${icon("pin")}<span>${esc(e.base.name)}</span>${tag ? `<span class="entry-tag">${esc(tag)}</span>` : ""}${e.stays ? `<span class="badge b-stay">${icon("bed")}${esc(t("staysN", { n: e.stays }))}</span>` : ""}</div>
+        <div class="facts">${facts.map(f => `<span>${f}</span>`).join("")}</div></div>
+      <span class="score" aria-label="${esc(t("scoreAria", { s: e.score }))}">${e.score}</span></li>`;
+  }
+  const withEntries = (x, html) => html + (openEntries.has(x.r.id) && x.r.bases.length > 1 ? x.entries.map(e => entryRow(x, e)).join("") : "");
   function rankRow(x, i) {
     const facts = [];
-    if (x.maxH != null) facts.push(esc(t("longestDrive", { h: fmtH(x.maxH) })));
+    if (x.maxH != null) facts.push(esc(t("longestDrive", { h: fmtH(x.maxH) })) + (destText(x) ? ` ${esc(destText(x))}` : ""));
     else if (state.friends.some(f => f.place)) facts.push(esc(t(status.routes === "error" ? "noRoute" : "routing")));
     facts.push(esc(x.cost.liftEstimated ? t("aboutPP", { e: eur(x.cost.total) }) : t("perPerson", { e: eur(x.cost.total) })));
     const powderTrip = x.fresh != null && !rows.meta?.beyondForecast && x.fresh >= SKI.POWDER_CM;
@@ -592,23 +654,38 @@ var SKI = window.SKI = window.SKI || {};
       <span class="pos">${i + 1}</span>
       <div><div class="name">${logo(x.r)}<span>${esc(x.r.name)}</span>${flag(x.r.country)}</div>
         <div class="facts">${facts.map(f => `<span>${f}</span>`).join("")}</div>
-        <div class="badges">${snowBadge(x)}${staysBadge(x)}${highlightPills(x, powderTrip)}</div>
+        <div class="badges">${snowBadge(x)}${staysBadge(x)}${highlightPills(x, powderTrip)}${entriesToggle(x)}</div>
         <div class="bar" style="width:${x.score}%" aria-hidden="true"></div></div>
       <span class="score" aria-label="${esc(t("scoreAria", { s: x.score }))}">${x.score}</span></li>`;
   }
-  // ranking filter: every resort, or only those the group has found a place to stay at
-  let rankFilter = localStorage.getItem("ski:rankFilter") === "stays" ? "stays" : "all";
-  function renderRankFilter(nStays) {
+  // ranking view: every resort; every way in, each ranked on its own; or only the stays the group found
+  let rankFilter = ["stays", "entries"].includes(localStorage.getItem("ski:rankFilter")) ? localStorage.getItem("ski:rankFilter") : "all";
+  function renderRankFilter(nStays, nMulti) {
     const box = $("#rankFilter");
-    box.hidden = nStays === 0;
-    if (!nStays) return;
+    box.hidden = nStays === 0 && nMulti === 0;
+    if (box.hidden) return;
     box.setAttribute("aria-label", t("filterLabel"));
     const opt = (k, ic, label) => `<button type="button" role="radio" aria-checked="${rankFilter === k}" data-filter="${k}">${icon(ic)}<span>${esc(label)}</span></button>`;
-    box.innerHTML = opt("all", "list", t("filterAll")) + opt("stays", "bed", t("filterStays", { n: nStays }));
+    box.innerHTML = opt("all", "list", t("filterAll")) + (nMulti ? opt("entries", "pin", t("filterEntries")) : "") + (nStays ? opt("stays", "bed", t("filterStays", { n: nStays })) : "");
   }
-  function stayRow({ o, x, total, score }, i) {
+  // "by way in": one row per way in, numbered and sorted with the resorts that have just one
+  function flatEntryRow({ x, e }, i) {
+    const current = x.dest.kind === "base" && e.base === x.dest.base;
+    const facts = [e.trip.routesReady ? esc(t("longestDrive", { h: fmtH(e.trip.maxH) })) : esc(t(status.routes === "error" ? "noRoute" : "routing")), esc(t("perPerson", { e: eur(e.total) }))];
+    if (e.tollsPending) facts.push(esc(t("entryTollsPending")));
+    if (!x.open) facts.push(`<span class="closed-tag">${esc(t("closed"))}</span>`);
+    const tag = x.pickedBase === e.base ? t("entryPicked") : "";
+    return `<li class="rank-row" tabindex="0" data-id="${x.r.id}" data-base="${e.base.id}" aria-current="${current && x.r.id === selectedId}">
+      <span class="pos">${i + 1}</span>
+      <div><div class="name">${logo(x.r)}<span>${esc(x.r.name)}</span>${flag(x.r.country)}<span class="stay-at">${icon("pin")}${esc(e.base.name)}</span>${tag ? `<span class="entry-tag">${esc(tag)}</span>` : ""}</div>
+        <div class="facts">${facts.map(f => `<span>${f}</span>`).join("")}</div>
+        <div class="badges">${snowBadge(x)}${e.stays ? `<span class="badge b-stay">${icon("bed")}${esc(t("staysN", { n: e.stays }))}</span>` : ""}</div>
+        <div class="bar" style="width:${e.score}%" aria-hidden="true"></div></div>
+      <span class="score" aria-label="${esc(t("scoreAria", { s: e.score }))}">${e.score}</span></li>`;
+  }
+  function stayRow({ o, x, trip, total, score }, i) {
     const facts = [esc(t("perPerson", { e: eur(total) }))];
-    if (x.maxH != null) facts.push(esc(t("longestDrive", { h: fmtH(x.maxH) })));
+    if (trip.maxH != null) facts.push(esc(t("longestDrive", { h: fmtH(trip.maxH) })));
     if (!x.open) facts.push(`<span class="closed-tag">${esc(t("closed"))}</span>`);
     const chosen = x.cost.offer?.id === o.id;
     const kind = o.kind === "pack"
@@ -618,7 +695,7 @@ var SKI = window.SKI = window.SKI || {};
       <span class="pos">${i + 1}</span>
       <div><div class="name">${icon("bed")}<span>${esc(o.label || o.town || t(o.kind === "pack" ? "kindPack" : "kindStay"))}</span>
           ${o.label && o.town ? `<span class="stay-at">${icon("pin")}${esc(o.town)}</span>` : ""}
-          <span class="stay-at">${logo(x.r)}${esc(x.r.name)}${flag(x.r.country)}</span></div>
+          <span class="stay-at">${logo(x.r)}${esc(x.r.name)}${flag(x.r.country)}</span>${x.r.bases.length > 1 && o.where ? `<span class="stay-at">${icon("pin")}${esc(baseOf(x.r, SKI.stayBase(o))?.name || "")}</span>` : ""}</div>
         <div class="facts">${facts.map(f => `<span>${f}</span>`).join("")}</div>
         <div class="badges">${kind}${fitBadge(x.cost.offers.find(p => p.o.id === o.id)?.c.fit)}${commuteBadge(o)}${snowBadge(x)}</div>
         <div class="bar" style="width:${score}%" aria-hidden="true"></div></div>
@@ -626,15 +703,32 @@ var SKI = window.SKI = window.SKI || {};
   }
   function renderRanking() {
     const nStays = rows.filter(x => staysFor(x.r.id).length).length;
+    const nMulti = rows.filter(x => x.r.bases.length > 1).length;
     const onlyStays = rankFilter === "stays" && nStays > 0;
-    renderRankFilter(nStays);
+    const byEntry = rankFilter === "entries" && nMulti > 0;
+    renderRankFilter(nStays, nMulti);
     const head = $("#rankHead");
-    head.dataset.i18n = onlyStays ? "rankingStays" : "ranking"; // so a language switch keeps the right heading
+    head.dataset.i18n = onlyStays ? "rankingStays" : byEntry ? "rankingEntries" : "ranking"; // so a language switch keeps the right heading
     head.textContent = t(head.dataset.i18n);
+    if (byEntry) {
+      // a resort with one way in is one row; a big area is one row per way in, each in its own place
+      // (a resort with one way in keeps its own row's numbers: with a stay in use, those are the stay's trip)
+      const flat = rows.flatMap(x => x.entries.map(e => x.r.bases.length > 1 ? { x, e, tooFar: e.tooFar, score: e.score, load: e.trip.load }
+        : { x, e, tooFar: x.tooFar, score: x.score, load: e.trip.load }))
+        .sort((a, b) => (a.tooFar - b.tooFar) || (b.score - a.score) || (a.load - b.load));
+      const inRange = flat.filter(f => !f.tooFar), out = flat.filter(f => f.tooFar);
+      $("#ranking").innerHTML = inRange.length ? inRange.map((f, i) => f.x.r.bases.length > 1 ? flatEntryRow(f, i) : rankRow(f.x, i)).join("")
+        : `<li class="empty">${esc(t("noneFit", { h: state.maxDrive }))}</li>`;
+      const det = $("#outOfRange");
+      det.hidden = out.length === 0;
+      det.querySelector("summary").textContent = t("moreEntriesOut", { n: out.length, h: state.maxDrive });
+      det.querySelector("ol").innerHTML = out.map((f, i) => f.x.r.bases.length > 1 ? flatEntryRow(f, inRange.length + i) : rankRow(f.x, inRange.length + i)).join("");
+      return;
+    }
     if (onlyStays) {
       // the stays themselves are ranked, each with its own costs; out-of-range ones go below
       const stays = SKI.rankStays(state, rows);
-      const inRange = stays.filter(s => !s.x.tooFar), out = stays.filter(s => s.x.tooFar);
+      const inRange = stays.filter(s => !s.tooFar), out = stays.filter(s => s.tooFar);
       $("#ranking").innerHTML = inRange.length ? inRange.map(stayRow).join("")
         : `<li class="empty">${esc(t("noStaysInRange", { h: state.maxDrive }))}</li>`;
       const det = $("#outOfRange");
@@ -648,12 +742,12 @@ var SKI = window.SKI = window.SKI || {};
     const keep = ({ x }) => !onlyStays || staysFor(x.r.id).length;
     const inRange = numbered.filter(({ x }) => !x.tooFar).filter(keep);
     const out = numbered.filter(({ x }) => x.tooFar).filter(keep);
-    $("#ranking").innerHTML = inRange.length ? inRange.map(({ x, i }) => rankRow(x, i)).join("") :
+    $("#ranking").innerHTML = inRange.length ? inRange.map(({ x, i }) => withEntries(x, rankRow(x, i))).join("") :
       `<li class="empty">${esc(onlyStays ? t("noStaysInRange", { h: state.maxDrive }) : t("noneFit", { h: state.maxDrive }))}</li>`;
     const det = $("#outOfRange");
     det.hidden = out.length === 0;
     det.querySelector("summary").textContent = t("moreOut", { n: out.length, h: state.maxDrive });
-    det.querySelector("ol").innerHTML = out.map(({ x, i }) => rankRow(x, i)).join("");
+    det.querySelector("ol").innerHTML = out.map(({ x, i }) => withEntries(x, rankRow(x, i))).join("");
   }
   $("#rankFilter").addEventListener("click", e => {
     const b = e.target.closest("[data-filter]"); if (!b) return;
@@ -815,10 +909,11 @@ var SKI = window.SKI = window.SKI || {};
         <h3 class="with-ico">${icon("bed")}${t("whereStay")}${staysFor(r.id).length ? ` <span class="badge b-stay">${esc(t("staysN", { n: staysFor(r.id).length }))}</span>` : ""}</h3>
         ${offersBlock(x)}
         <h3>${t("gettingThere")}</h3>
+        ${waysBlock(x)}
         ${x.cars.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${t("hCar")}</th><th>${t("hRoute")}</th><th class="num">${t("hWheel")}</th><th class="num">${t("hOneWay")}</th><th class="num">${t("hTolls")}</th><th class="num">${t("hCarCost")}</th></tr></thead><tbody>${carRows}</tbody></table></div>
         <div class="tbl-wrap"><table class="tbl tbl-gap"><thead><tr><th>${t("hWho")}</th><th>${t("hCar")}</th><th class="num">${t("hTimeInCar")}</th><th class="num">${t("hShare")}</th></tr></thead><tbody>${personRows}</tbody></table></div>
         ${tollsBlock}
-        <p class="source">${esc(t("osrmSource"))}${r.routeLat ? esc(t("queralbs")) : ""} ${esc(t("tollSource"))}</p>` : `<p class="source">${t("addTowns")}</p>`}`],
+        <p class="source">${esc(t("osrmSource"))}${r.id === "nuria" ? esc(t("queralbs")) : ""} ${esc(t("tollSource"))}</p>` : `<p class="source">${t("addTowns")}</p>`}`],
     };
     if (!tabs[cardTab]) cardTab = "overview";
     const peak = Math.max(...x.crowdDays.map(d => d.level));
@@ -857,11 +952,36 @@ var SKI = window.SKI = window.SKI || {};
         tabButtons[(i + step + tabButtons.length) % tabButtons.length].click();
       });
     });
+    tk.querySelectorAll("[data-base-chip]").forEach(b => b.addEventListener("click", () => pickBase(r.id, b.dataset.baseChip)));
     tk.querySelectorAll(".cal .day").forEach(b => b.addEventListener("click", () => {
       state.start = b.dataset.date; save(); renderDates(); render();
     }));
     bindOffers(x);
     restoreOfferDraft(tk, draft);
+  }
+
+  // Every way into the resort, with the longest drive to each, to pick one; and where the cars go when
+  // the group has a stay. Shown when there's a choice to make or something to say.
+  function waysBlock(x) {
+    const r = x.r;
+    const stay = x.dest.kind === "stay"
+      ? `<p class="hint">${icon("bed")} ${esc(t("drivingToStay", { name: x.dest.name, base: x.dest.base?.name || r.name }))}</p>` : "";
+    if (r.bases.length < 2) return stay;
+    // quickest first, each with how much longer it is than the quickest
+    const ready = x.entries.filter(e => e.trip.routesReady);
+    const byTime = [...x.entries].sort((a, b) => a.trip.load - b.trip.load);
+    const fastest = ready.length ? Math.min(...ready.map(e => e.trip.maxH)) : null;
+    const chip = e => {
+      const on = e.base === x.dest.base;
+      const time = !e.trip.routesReady ? "" : e.trip.maxH - fastest < 1 / 60 ? fmtH(e.trip.maxH) : t("plusMin", { m: Math.round((e.trip.maxH - fastest) * 60) });
+      const tag = e === x.bestEntry && !x.pickedBase ? ` <span class="chip-tag">${esc(t("entryBest"))}</span>` : "";
+      return `<button type="button" class="chip" data-base-chip="${e.base.id}" aria-pressed="${on}"${e.tooFar ? ` data-tip="${esc(t("entryTooFar"))}"` : ""}>
+        <span class="chip-name">${esc(e.base.name)}</span>${time ? `<span class="chip-time">${esc(time)}</span>` : ""}${tag}${e.stays ? icon("bed") : ""}</button>`;
+    };
+    return `${stay}<div class="ways" role="group" aria-label="${esc(t("waysInAria", { name: r.name }))}">
+      <p class="ways-head">${icon("pin")}${esc(t("waysHead", { n: r.bases.length }))}${x.pickedBase ? ` <button type="button" class="btn-link" data-base-chip="">${esc(t("backToBest"))}</button>` : ""}</p>
+      <div class="chips">${byTime.map(chip).join("")}</div>
+      <p class="source">${esc(t("waysSource"))}</p></div>`;
   }
 
   // The card is rebuilt on every redraw, and routes, tolls and stays load in the background, so a
@@ -984,7 +1104,7 @@ var SKI = window.SKI = window.SKI || {};
         ${priced.map(p => `<div class="offer">
           <label><input type="radio" name="use-${x.r.id}" value="${p.o.id}" ${x.cost.offer?.id === p.o.id ? "checked" : ""}>
             <span><b>${esc(offerText(p.o))}</b>${p.c.fit?.tooSmall ? ` ${fitBadge(p.c.fit)}` : ""}${fitNote(p.c.fit) ? `<br><span class="hint">${esc(fitNote(p.c.fit))}</span>` : ""}${p.o.note ? `<br><span class="hint">${esc(p.o.note)}</span>` : ""}<br>
-            <span class="offer-commute">${icon(p.o.where && p.o.where.km <= SKI.WALK_KM ? "walk" : "car")}${esc(commuteText(p.o))}${p.c.commute ? esc(t("commuteCost", { e: eur(p.c.commute), n: state.days })) : ""}</span><br>
+            <span class="offer-commute">${icon(isWalk(p.o) ? "walk" : "car")}${esc(commuteText(p.o))}${p.c.commute ? esc(t("commuteCost", { e: eur(p.c.commute), n: state.days })) : ""}</span><br>
             <span class="hint">${esc(t("forTrip", { days: state.days, total: eur(p.total), extra: (p.c.extraDays ? t("extraDays", { n: p.c.extraDays }) : "") + (p.c.extraNights ? t("extraNights", { n: p.c.extraNights }) : "") }))}</span></span></label>
           <span class="offer-actions">${p.o.url ? `<a href="${esc(p.o.url)}" target="_blank" rel="noopener">${t("open")}</a>` : ""}<button type="button" class="btn-edit" data-edit="${p.o.id}"${p.o.id === editingOffer ? " disabled" : ""}>${t("edit")}</button><button type="button" class="btn-remove" data-del="${p.o.id}">${t("del")}</button></span>
         </div>`).join("")}
@@ -998,6 +1118,7 @@ var SKI = window.SKI = window.SKI || {};
             <label class="field">${t("town")}<input name="town" value="${v("town")}" placeholder="${esc(t("townEg"))}"></label>
           </div>
           <label class="field">${t("stayName")}<input name="label" maxlength="60" value="${v("label")}" placeholder="${esc(t("stayNameEg"))}"></label>
+          ${x.r.bases.length > 1 ? `<label class="field">${t("stayEntry")}<select name="base"><option value="">${esc(t("stayEntryNearest"))}</option>${x.r.bases.map(b => `<option value="${b.id}"${sel("base", b.id)}>${esc(b.name)}</option>`).join("")}</select></label>` : ""}
           <div class="field-row">
             <label class="field">${t("priceEur")}<input name="price" type="number" min="0" step="1" value="${v("price")}" required></label>
             <label class="field">${t("priceFor")}<select name="basis"><option value="whole">${t("wholePlace")}</option><option value="person"${sel("basis", "person")}>${t("onePerson")}</option></select></label>
@@ -1048,6 +1169,7 @@ var SKI = window.SKI = window.SKI || {};
         price: num("price"), basis: form.basis.value, sleeps: Math.max(1, num("sleeps") || state.friends.length),
         nights: num("nights"), skiDays: form.kind.value === "pack" ? num("skiDays") : 0,
         url: /^https?:\/\//.test(form.url.value.trim()) ? form.url.value.trim() : "", note: form.note.value.trim(),
+        base: form.base?.value || "",
       };
       if (!(o.price > 0)) { form.price.focus(); return; }
       const old = state.offers.find(y => y.id === form.dataset.editing);
@@ -1149,6 +1271,13 @@ var SKI = window.SKI = window.SKI || {};
   window.addEventListener("popstate", e => { if (e.state?.view) setView(e.state.view, false); });
   phoneQuery.addEventListener("change", () => map && setTimeout(() => map.invalidateSize(), 0));
   document.addEventListener("click", e => {
+    const tog = e.target.closest("[data-entries]");
+    if (tog) {
+      const id = tog.dataset.entries;
+      openEntries.has(id) ? openEntries.delete(id) : openEntries.add(id);
+      renderRanking();
+      return;
+    }
     const el = e.target.closest("[data-id]");
     if (el && (el.classList.contains("rank-row") || el.closest(".advisor"))) openRow(el);
   });
@@ -1160,7 +1289,15 @@ var SKI = window.SKI = window.SKI || {};
     if (el.dataset.offer && state.useOffer[el.dataset.id] !== el.dataset.offer) {
       state.useOffer[el.dataset.id] = el.dataset.offer; save(); render();
     }
+    if (el.dataset.base != null) pickBase(el.dataset.id, el.dataset.base);
     select(el.dataset.id);
+  }
+  // drive to this way in; picking the one that already scores best just goes back to "best"
+  function pickBase(id, baseId) {
+    const x = rows.find(z => z.r.id === id);
+    const auto = !baseId || (x?.bestEntry && x.bestEntry.base.id === baseId && !x.pickedBase);
+    if (auto) delete state.useBase[id]; else state.useBase[id] = baseId;
+    save(); render();
   }
 
   function renderTripLine() {
@@ -1197,6 +1334,7 @@ var SKI = window.SKI = window.SKI || {};
     const later = rows.meta?.laterSeason, tag = $("#snowTag");
     if (tag) { tag.hidden = !later; tag.textContent = t("snowPastOnly"); tag.dataset.tip = later ? t("snowPastOnlyTip", { season: later.season }) : ""; }
     renderStatus(); renderTripLine(); renderAdvisor(); renderRanking(); renderTicket(); renderMap(); renderSummaries();
+    ensureTolls();
     const sel = SKI.RESORTS.find(r => r.id === selectedId);
     $("#navCardLabel").textContent = sel ? sel.name : t("navCard");
   }

@@ -1,7 +1,7 @@
 // Downloads each resort's site icon into src/img/logos/<id>.png and writes src/js/logos-data.js listing them.
 // Icons come from Google's public favicon service, fetched once here so the page itself never calls it.
 // Resorts whose link isn't their own site (San Isidro links to the provincial council) are skipped;
-// Formigal, Cerler and Javalambre share their operator's (Aramón) icon.
+// Formigal, Panticosa, Cerler and Javalambre share their operator's (Aramón) icon.
 // Usage: node scripts/build-logos.js
 const fs = require("fs");
 const path = require("path");

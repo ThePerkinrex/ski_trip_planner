@@ -50,30 +50,38 @@ async function osrmTable(sources, destinations) {
   };
 }
 
+// v3: every way into each resort, and stays (v2: one car park per resort)
+const routeKey = key => "route3:" + key;
 /**
- * Real road durations/distances from each origin to every resort, via the OSRM table service.
- * Returns { [originKey]: { [resortId]: { hours, km } | null } }. A null cell means no route was found.
- * Cached for 30 days per origin (roads don't change often).
+ * Where a located stay is, as a destination: { key, lat, lon }, or null until it's been found on the map.
+ * The key carries the position, so a stay that moves to another town is routed again.
  */
-SKI.getDriveMatrix = async function (origins, resorts) {
+SKI.stayDest = o => o.where ? { key: `stay@${round4(o.where.lat)},${round4(o.where.lon)}`, lat: o.where.lat, lon: o.where.lon } : null;
+/**
+ * Real road durations/distances from each origin to every destination ({ key, lat, lon }: a resort's
+ * bases, the group's stays), via the OSRM table service.
+ * Returns { [originKey]: { [destKey]: { hours, km } | null } }. A null cell means no route was found.
+ * Cached for 30 days per origin (roads don't change often); only pairs not cached yet are asked for.
+ */
+SKI.getDriveMatrix = async function (origins, dests) {
   const out = {};
-  const missing = [];
+  const needO = [], needD = new Map();
   for (const o of origins) {
-    const cached = SKI.cache.get("route:" + o.key, 30 * DAY);
-    if (cached && resorts.every(r => r.id in cached)) out[o.key] = cached;
-    else missing.push(o);
+    const row = SKI.cache.get(routeKey(o.key), 30 * DAY) || {};
+    out[o.key] = row;
+    const missing = dests.filter(d => !(d.key in row));
+    if (missing.length) { needO.push(o); missing.forEach(d => needD.set(d.key, d)); }
   }
-  const BATCH = 8; // keep the coordinate count well under the server's limit of 100
-  for (let i = 0; i < missing.length; i += BATCH) {
-    const batch = missing.slice(i, i + BATCH);
-    const dests = resorts.map(r => ({ lat: r.routeLat ?? r.lat, lon: r.routeLon ?? r.lon }));
-    const cell = await osrmTable(batch, dests);
-    batch.forEach((o, si) => {
-      const row = {};
-      resorts.forEach((r, di) => { row[r.id] = cell(si, di); });
-      SKI.cache.set("route:" + o.key, row);
-      out[o.key] = row;
-    });
+  // the public server takes at most 100 coordinates a request: split both sides
+  const D = [...needD.values()], OB = 30, DB = 60;
+  for (let i = 0; i < needO.length; i += OB) {
+    const batch = needO.slice(i, i + OB);
+    for (let j = 0; j < D.length; j += DB) {
+      const dests = D.slice(j, j + DB);
+      const cell = await osrmTable(batch, dests);
+      batch.forEach((o, si) => dests.forEach((d, di) => { out[o.key][d.key] = cell(si, di); }));
+    }
+    batch.forEach(o => SKI.cache.set(routeKey(o.key), out[o.key]));
   }
   return out;
 };
@@ -118,10 +126,50 @@ function decodePolyline6(str) {
 }
 // National road numbers, not European ones: "AP-68", "C-16", "A 64", "CG-2", "N 20"
 const NATIONAL_REF = /^(AP|AG|AC|C|CG|A|N|R|M)[- ]?\d/;
+// compass bearing from p to q, both [lon, lat]
+function bearing([lo1, la1], [lo2, la2]) {
+  const r = Math.PI / 180, y = Math.sin((lo2 - lo1) * r) * Math.cos(la2 * r);
+  const x = Math.cos(la1 * r) * Math.sin(la2 * r) - Math.sin(la1 * r) * Math.cos(la2 * r) * Math.cos((lo2 - lo1) * r);
+  return Math.round((Math.atan2(y, x) / r + 360) % 360);
+}
+/**
+ * Points along OSRM's route from a to b, so Valhalla prices the same roads the drive time is for. Left to
+ * itself Valhalla often picks another road: Madrid to Soldeu it goes by the Cadí tunnel, France and the
+ * Envalira tunnel, where OSRM (and everyone) goes by Lleida and La Seu, with no tolls at all.
+ * Each point carries the direction of travel, so on a dual carriageway it lands on the right side.
+ */
+async function osrmThrough(a, b) {
+  const route = await fetchJson(`https://router.project-osrm.org/route/v1/driving/${coord(a)};${coord(b)}?overview=full&geometries=geojson`, 2);
+  if (route.code !== "Ok" || !route.routes?.length) return { km: null, through: [] };
+  const line = route.routes[0].geometry.coordinates, km = route.routes[0].distance / 1000;
+  // one point every 40 km or so, at most 8 (FOSSGIS's server takes 10 locations), none in the first or last 5%
+  const n = Math.min(8, Math.floor(km / 40));
+  const dist = [0];
+  for (let i = 1; i < line.length; i++) {
+    const [lo1, la1] = line[i - 1], [lo2, la2] = line[i];
+    dist.push(dist[i - 1] + Math.hypot((lo2 - lo1) * Math.cos(la1 * Math.PI / 180) * 111.32, (la2 - la1) * 110.57));
+  }
+  const total = dist[dist.length - 1], through = [];
+  for (let k = 1; k <= n; k++) {
+    const want = total * (0.05 + 0.9 * k / (n + 1));
+    const i = Math.max(1, dist.findIndex(d => d >= want));
+    const j = Math.min(line.length - 1, i + 1);
+    through.push({ lat: line[i][1], lon: line[i][0], type: "through", heading: bearing(line[i - 1], line[j]), heading_tolerance: 45 });
+  }
+  return { km, through };
+}
 async function tollRuns(a, b) {
-  const body = { locations: [{ lat: a.lat, lon: a.lon }, { lat: b.lat, lon: b.lon }], costing: "auto", directions_options: { units: "kilometers" } };
-  const data = await fetchJson("https://valhalla1.openstreetmap.de/route?json=" + encodeURIComponent(JSON.stringify(body)), 2, 20000);
-  const trip = data.trip;
+  const { km: osrmKm, through } = await osrmThrough(a, b);
+  const valhalla = async via => {
+    const body = { locations: [{ lat: a.lat, lon: a.lon }, ...via, { lat: b.lat, lon: b.lon }], costing: "auto", directions_options: { units: "kilometers" } };
+    return (await fetchJson("https://valhalla1.openstreetmap.de/route?json=" + encodeURIComponent(JSON.stringify(body)), 2, 20000)).trip;
+  };
+  let trip = await valhalla(through);
+  // a point that landed on the wrong road shows as a detour: fall back to Valhalla's own route rather than price it
+  if (trip && osrmKm && trip.summary.length > osrmKm * 1.08) {
+    console.warn("tolls: route along OSRM's drifted", Math.round(trip.summary.length), "vs", Math.round(osrmKm), "km");
+    trip = await valhalla([]);
+  }
   if (!trip) throw new Error("no route");
   const runs = [];
   for (const leg of trip.legs) {
@@ -150,8 +198,8 @@ async function tollRuns(a, b) {
     return { ref: r.ref, names: r.names.slice(0, 4), km: Math.round(r.km * 10) / 10, pts };
   });
 }
-// v2: one stretch per road (v1 merged consecutive toll roads into one)
-const tollKey = (fromKey, toKey) => `toll2:${fromKey}>${toKey}`;
+// v3: along OSRM's route (v2 took Valhalla's own route, often another road; v1 merged consecutive toll roads)
+const tollKey = (fromKey, toKey) => `toll3:${fromKey}>${toKey}`;
 // read on every redraw, so keep parsed answers in memory too
 const tollMemo = new Map();
 SKI.cachedTolls = (fromKey, toKey) => {
@@ -185,24 +233,28 @@ SKI.searchPlace = async function (q) {
 };
 
 /**
- * Where a stay the group found is, and the drive from it to the resort's lifts.
+ * Where a stay the group found is, and the drive from it to the nearest way into the resort (its base).
  * The town is searched near the resort first (it's usually in the valley below), then anywhere; only towns
  * and villages count, so "Jaca" can't match a stream called "Rec de la Gran Jaça".
- * Returns { name, lat, lon, km, hours }, or null when the town can't be found or routed.
+ * Returns { name, lat, lon, km, hours, base (the nearest base's id), bases: { [baseId]: { km, hours } } (the drive
+ * to every way in, for a stay the group says is for another one) }, or null when the town can't be found or routed.
  */
 SKI.locateStay = async function (town, r) {
-  const lat = r.routeLat ?? r.lat, lon = r.routeLon ?? r.lon;
+  const n = r.bases.length, lat = r.bases.reduce((s, b) => s + b.lat, 0) / n, lon = r.bases.reduce((s, b) => s + b.lon, 0) / n;
   const near = `&viewbox=${lon - 0.6},${lat + 0.45},${lon + 0.6},${lat - 0.45}&bounded=1`;
-  const search = async extra => fetchJson(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=es,ad,fr&featureType=settlement${extra}&q=${encodeURIComponent(town)}`, 1);
+  const search = async extra => fetchJson(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=es,ad,fr,it&featureType=settlement${extra}&q=${encodeURIComponent(town)}`, 1);
   let hit = (await search(near))[0];
   if (!hit) { await new Promise(res => setTimeout(res, 1100)); hit = (await search(""))[0]; }
   if (!hit) return null;
   const from = { lat: Number(hit.lat), lon: Number(hit.lon) };
-  const route = await fetchJson(`https://router.project-osrm.org/route/v1/driving/${coord(from)};${coord({ lat, lon })}?overview=false`, 2);
-  if (route.code !== "Ok" || !route.routes?.length) return null;
+  const cell = await osrmTable([from], r.bases);
+  const legs = r.bases.map((b, i) => ({ b, leg: cell(0, i) })).filter(x => x.leg);
+  if (!legs.length) return null;
+  const best = legs.reduce((a, x) => (x.leg.hours < a.leg.hours ? x : a));
+  const bases = Object.fromEntries(legs.map(x => [x.b.id, { km: Math.round(x.leg.km * 10) / 10, hours: x.leg.hours }]));
   return {
     name: hit.display_name.split(",")[0].trim(), ...from,
-    km: Math.round(route.routes[0].distance / 100) / 10, hours: route.routes[0].duration / 3600,
+    km: bases[best.b.id].km, hours: best.leg.hours, base: best.b.id, bases,
   };
 };
 

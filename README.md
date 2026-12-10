@@ -8,7 +8,13 @@ It ranks resorts in Spain, Andorra, the French Pyrenees and (optionally) the Fre
   season's snow so far, and tells you the date live forecasts will reach your trip.
 - **Drive times**: real road routing for every friend's home town to every resort, queried live from
   [OSRM](https://project-osrm.org/) using OpenStreetMap roads. Nothing is estimated from straight-line distance.
-  If routing is unavailable, the app says so instead of guessing.
+  If routing is unavailable, the app says so instead of guessing. Big areas have several ways in (`SKI.BASES` in
+  js/data.js: Formigal's Sextas, Anayet and Portalet; Grandvalira from Encamp to Pas de la Casa; and so on),
+  hand-picked from OpenStreetMap's ski car parks and base villages. Formigal and Panticosa share a ticket but are
+  25 minutes apart by road, so they're two resorts with the same lift prices. Each way in is scored like a resort of its own
+  (its drive, its travel cost and tolls); the resort's row uses the best one, unfolds to show the others, and a click
+  on one, or on its chip in the resort's card, makes the cars go there instead. The "By way in" view ranks every way
+  in as its own row, mixed in with the resorts that have one.
 - **Cars**: assign friends to cars and pick drivers. Each car is costed per km or from fuel price (€/L) and
   consumption (L/100 km). Routes go from the driver's home through each pickup, in the fastest order, to the resort.
   Every leg is a real OSRM route.
@@ -18,7 +24,8 @@ It ranks resorts in Spain, Andorra, the French Pyrenees and (optionally) the Fre
   isn't readable, and for dynamic pricing (Aramón, Sierra Nevada, Chamonix) a price between the published low and
   high ends set by how busy the day is (marked as an estimate). Published multi-day prices become a discount.
 - **Tolls**: which roads on each route are tolled comes from OpenStreetMap, routed by FOSSGIS's public
-  [Valhalla](https://valhalla1.openstreetmap.de) server (no key, one request a second, cached 30 days). Prices are ours
+  [Valhalla](https://valhalla1.openstreetmap.de) server (no key, one request a second, cached 30 days), made to follow
+  OSRM's route through points along it, so tolls are for the same roads as the drive time. Prices are ours
   (`SKI.TOLLS` in js/data.js): fixed prices for Catalonia's barriers and the Cadí, Vallvidrera, Envalira and
   Puymorens tunnels, € per km for roads we've priced (AP-68 by section, AP-15, A64, A61, A9, A7, A54 and A8 (ASF);
   A43, A430, A41, A48, A49 and A410 (AREA); A40 (ATMB); A51 (Escota)), and the country's average rate for any other
@@ -26,8 +33,10 @@ It ranks resorts in Spain, Andorra, the French Pyrenees and (optionally) the Fre
   per car, there and back, split among its passengers.
 - **Cost per person**: lift passes, lodging × nights (set on its own, one per ski day by default) and each person's share of their car. If you add an
   apartment or a lodging + lift pass pack you found (priced per person or for the whole place), costs use the
-  cheapest one, or the one you pick, instead of our estimate. A stay's town is found on the map (Nominatim) and
-  routed to the lifts (OSRM); each car's daily drive there and back is added to that stay's cost. A bed badge marks
+  cheapest one, or the one you pick, instead of our estimate. A stay's town is found on the map (Nominatim). Once it is, the cars drive from home
+  to the stay rather than to the lifts, and from the stay to its way in every ski day (OSRM): the nearest one, or the
+  one the group says the stay is for; that daily drive
+  is added to the stay's cost, and each stay in the "With stays" ranking has its own drive and travel cost. A bed badge marks
   resorts where you've found a stay, and the "With stays" switch ranks the stays themselves.
 - **Snow certainty**: how many of the last 10 winters had good natural snow on your exact dates (Open-Meteo
   archive), plus credit for snowmaking. This matters in Spain, where winters vary a lot.
@@ -87,14 +96,16 @@ GitHub Pages it is served as a submodule of the personal site, published under `
 
 ## Share with friends
 
-**Copy share link** puts the whole plan (friends, cars, dates, weights, places you found) in the URL. When a friend opens it,
+**Copy share link** puts the whole plan (friends, cars, dates, weights, places you found, ways in you picked) in the URL. When a friend opens it,
 their planner loads your setup.
 
 ## Data sources and caveats
 
 | What | Source | Cache |
 |---|---|---|
-| Drive time and distance | OSRM public demo server (`router.project-osrm.org`), table service | 30 days per home town |
+| Drive time and distance | OSRM public demo server (`router.project-osrm.org`), table service, to every way into every resort and every stay found | 30 days per home town |
+| Ways into big areas | Ski car parks and base villages from OpenStreetMap (Nominatim), hand-picked into `SKI.BASES` in `src/js/data.js`, each checked to sit on a road | n/a |
+| Tolled roads | FOSSGIS's public Valhalla server (`valhalla1.openstreetmap.de`), made to follow OSRM's route; prices in `SKI.TOLLS` | 30 days per trip |
 | Town search | Nominatim (OpenStreetMap) | none |
 | Snow and weather | Open-Meteo forecast API at mid-mountain elevation | 3 hours |
 | Past 10 winters | Open-Meteo archive (ERA5), prebuilt into `src/js/history-data.js` by `node scripts/build-history.js` | rebuild once a year |
@@ -116,7 +127,8 @@ their planner loads your setup.
 - Skiresort.info sorts slopes into easy, intermediate and difficult (green + blue, red, black here). The green/blue
   split uses OpenStreetMap's ratio for each area, so it's approximate and only as good as the map.
 - The model's snow depth doesn't know about snowmaking, so treat it as a natural-snow indicator.
-- The OSRM and Nominatim public servers are for light use. That's fine for a group of friends; don't
+- The ways into big areas are hand-picked: the ones that change the drive are there, not every car park.
+- The OSRM, Valhalla and Nominatim public servers are for light use. That's fine for a group of friends; don't
   point heavy traffic at them.
 
 ## Project layout
@@ -128,12 +140,12 @@ src/                  the published site
   img/                favicon, contour backgrounds, resort icons (img/logos/)
   js/i18n.js          language detection, the EN / ES / CA switch and all interface text
   js/i18n-content.js  Spanish and Catalan resort notes, guide, monthly tips and price notes
-  js/data.js          resorts, slopes, ratings, lift prices with sources, snowmaking, holiday catchments, advice text
+  js/data.js          resorts and their ways in, slopes, ratings, lift prices with sources, tolls, snowmaking, holiday catchments, advice text
   js/logos-data.js    generated: which resorts have an icon in img/logos/
   js/history-data.js  generated: daily snowfall for the last 10 winters
   js/holidays-data.js generated: public and school holidays for the seasons with published dates
   js/slopes-data.js   generated: run km by colour from OpenStreetMap, for the green/blue split
-  js/services.js      OSRM routing, Nominatim search, Open-Meteo forecast and caching
+  js/services.js      OSRM routing, Valhalla tolls, Nominatim search, Open-Meteo forecast and caching
   js/scoring.js       component scores and the 0–100 match
   js/advisor.js       written recommendations
   js/app.js           UI, map, persistence and share links
