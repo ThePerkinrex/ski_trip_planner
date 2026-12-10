@@ -12,7 +12,17 @@ It ranks resorts in Spain, Andorra, the French Pyrenees and (optionally) the Fre
 - **Cars**: assign friends to cars and pick drivers. Each car is costed per km or from fuel price (€/L) and
   consumption (L/100 km). Routes go from the driver's home through each pickup, in the fastest order, to the resort.
   Every leg is a real OSRM route.
-- **Cost per person**: lift pass × days, lodging × nights and each person's share of their car. If you add an
+- **Lift passes**: adult day prices researched from each resort's own tariff page (December 2026), with the source
+  and whether it's confirmed for 2026/27. Where a resort charges by date, each trip day gets its own price:
+  official high/low-season calendars where published, weekends and holidays as high season where the calendar
+  isn't readable, and for dynamic pricing (Aramón, Sierra Nevada, Chamonix) a price between the published low and
+  high ends set by how busy the day is (marked as an estimate). Published multi-day prices become a discount.
+- **Tolls**: which roads on each route are tolled comes from OpenStreetMap, routed by FOSSGIS's public
+  [Valhalla](https://valhalla1.openstreetmap.de) server (no key, one request a second, cached 30 days). Prices are ours
+  (`SKI.TOLLS` in js/data.js): fixed prices for Catalonia's barriers and the Cadí, Vallvidrera, Envalira and
+  Puymorens tunnels, € per km for roads we've priced (AP-68 by section, A64, A61, A9, A7 and the AREA roads to the Alps: A43, A430, A41, A48, A49), and the country's average
+  rate for any other toll road. Tolls are per car, there and back, split among its passengers.
+- **Cost per person**: lift passes, lodging × nights (set on its own, one per ski day by default) and each person's share of their car. If you add an
   apartment or a lodging + lift pass pack you found (priced per person or for the whole place), costs use the
   cheapest one, or the one you pick, instead of our estimate.
 - **Snow certainty**: how many of the last 10 winters had good natural snow on your exact dates (Open-Meteo

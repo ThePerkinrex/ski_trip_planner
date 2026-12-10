@@ -1,4 +1,4 @@
-// Network services: real driving times (OSRM), town search (Nominatim), snow forecast and
+// Network services: real driving times (OSRM), tolled roads (Valhalla), town search (Nominatim), snow forecast and
 // past winters (Open-Meteo). Everything is cached in localStorage so the free public services
 // are hit as little as possible.
 var SKI = window.SKI = window.SKI || {};
@@ -94,6 +94,78 @@ SKI.getLegMatrix = async function (origins) {
     origins.forEach(b => { out[a.key][b.key] = a.key === b.key ? { hours: 0, km: 0 } : SKI.cache.get(`leg:${a.key}>${b.key}`, 30 * DAY); });
   });
   return out;
+};
+
+// ---- tolls ----
+// OSRM's public server doesn't report which roads are tolled, so tolls come from FOSSGIS's public Valhalla
+// server (OpenStreetMap data, no key). Its manoeuvres carry a toll flag, the road numbers and the length.
+// We keep only the tolled stretches: { ref, names, km, pts: [[lat, lon], ...] }. SKI.tollCost
+// (scoring.js) puts prices on them. Prices are ours, from the operators' tables (js/data.js).
+const round3 = n => Math.round(n * 1000) / 1000;
+function decodePolyline6(str) {
+  const pts = [];
+  let i = 0, lat = 0, lon = 0;
+  while (i < str.length) {
+    for (const which of [0, 1]) {
+      let shift = 0, result = 0, byte;
+      do { byte = str.charCodeAt(i++) - 63; result |= (byte & 0x1f) << shift; shift += 5; } while (byte >= 0x20);
+      const d = result & 1 ? ~(result >> 1) : result >> 1;
+      if (which === 0) lat += d; else lon += d;
+    }
+    pts.push([lat / 1e6, lon / 1e6]);
+  }
+  return pts;
+}
+// National road numbers, not European ones: "AP-68", "C-16", "A 64", "CG-2", "N 20"
+const NATIONAL_REF = /^(AP|AG|AC|C|CG|A|N|R|M)[- ]?\d/;
+async function tollRuns(a, b) {
+  const body = { locations: [{ lat: a.lat, lon: a.lon }, { lat: b.lat, lon: b.lon }], costing: "auto", directions_options: { units: "kilometers" } };
+  const data = await fetchJson("https://valhalla1.openstreetmap.de/route?json=" + encodeURIComponent(JSON.stringify(body)), 2, 20000);
+  const trip = data.trip;
+  if (!trip) throw new Error("no route");
+  const runs = [];
+  for (const leg of trip.legs) {
+    let shape = null, cur = null;
+    for (const m of leg.maneuvers) {
+      if (!m.toll) { cur = null; continue; }
+      shape ??= decodePolyline6(leg.shape);
+      const names = m.street_names || [];
+      const ref = names.find(n => NATIONAL_REF.test(n)) || "";
+      if (!cur || (ref && cur.ref && ref !== cur.ref)) { cur = { ref, names: [], km: 0, pts: [] }; runs.push(cur); }
+      cur.ref ||= ref;
+      names.forEach(n => { if (!cur.names.includes(n)) cur.names.push(n); });
+      cur.km += m.length;
+      for (let k = m.begin_shape_index; k <= m.end_shape_index; k++) cur.pts.push(shape[k]);
+    }
+  }
+  // keep the cache small: at most 60 points per stretch, evenly spread, ends kept
+  return runs.map(r => {
+    const step = Math.ceil(r.pts.length / 60);
+    const pts = r.pts.filter((_, i) => i % step === 0 || i === r.pts.length - 1).map(([la, lo]) => [round3(la), round3(lo)]);
+    return { ref: r.ref, names: r.names.slice(0, 4), km: Math.round(r.km * 10) / 10, pts };
+  });
+}
+const tollKey = (fromKey, toKey) => `toll:${fromKey}>${toKey}`;
+// read on every redraw, so keep parsed answers in memory too
+const tollMemo = new Map();
+SKI.cachedTolls = (fromKey, toKey) => {
+  const k = tollKey(fromKey, toKey);
+  if (!tollMemo.has(k)) { const v = SKI.cache.get(k, 30 * DAY); if (!v) return null; tollMemo.set(k, v); }
+  return tollMemo.get(k);
+};
+/**
+ * Fetch tolled stretches for each { fromKey, toKey, a, b } not yet cached, one request at a time, at most one a
+ * second, to respect the public server. onEach runs after each one, to redraw.
+ */
+SKI.fetchTolls = async function (pairs, onEach, isCancelled = () => false) {
+  for (const p of pairs) {
+    if (isCancelled()) return;
+    if (SKI.cachedTolls(p.fromKey, p.toKey)) continue;
+    const started = Date.now();
+    try { SKI.cache.set(tollKey(p.fromKey, p.toKey), await tollRuns(p.a, p.b)); onEach?.(); }
+    catch (e) { console.warn("tolls", p.toKey, e); }
+    await new Promise(r => setTimeout(r, Math.max(0, 1100 - (Date.now() - started))));
+  }
 };
 
 /** Search any town (Spain, Andorra, France, Portugal). */

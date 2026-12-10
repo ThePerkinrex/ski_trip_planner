@@ -118,7 +118,7 @@ SKI.RESORTS = [
     notes: "This is Galicia's only resort. It is very low, so treat it as a fun day out rather than a trip." },
   { id: "pinilla", name: "La Pinilla", country: "ES", area: "Segovia", region: "central-north",
     lat: 41.2069, lon: -3.4692, base: 1500, top: 2273, km: 20, lifts: 13, lodging: 30, quality: 2,
-    season: [12, 3], url: "https://lapinilla.es",
+    season: [12, 3], url: "https://lapinilla.es", closedSeasons: ["2026/27"],
     notes: "Under 2h from Madrid, with a reasonable vertical. It depends on snowmaking in dry years." },
   { id: "valdesqui", name: "Valdesquí", country: "ES", area: "Madrid", region: "central-north",
     lat: 40.8000, lon: -3.9600, base: 1860, top: 2278, km: 20, lifts: 11, lodging: 0, quality: 2,
@@ -148,45 +148,84 @@ SKI.RESORTS = [
     notes: "Legendary steep and off-piste terrain such as the Vallée Blanche with a guide. The areas are scattered, so you need buses or a car. It is 1h from Geneva airport." },
 ];
 
-// Adult 1-day lift pass, researched December 2026. Never estimated: each figure comes from the
-// linked source, and `verified` is false when it isn't the resort's own 2026/27 price
-// (older season, a guide or a reseller). eur: null means no price could be found.
-// kind: online | window | single (same online and at the window) | from (dynamic "from" price) |
+// Adult 1-day lift pass, researched 10 December 2026 from each resort's own tariff page where it could be
+// read. Never estimated: each figure comes from the linked source, and `verified` is false when it isn't
+// the resort's own 2026/27 price (older season, a guide or a reseller). eur: null means no price found.
+// kind: online | window | single (same online and at the window) | dynamic (price moves with the date) |
 //       high (high-season price) | train (includes the rack railway)
+// Prices that change with the date (SKI.dayPrice in scoring.js):
+//   low + highOn: the cheaper price, and the days that cost `eur`. highOn lists `dates` ranges, and/or
+//     weekends / holidays (public holidays where the resort's visitors live), or is "busy": the resort
+//     has two prices but no readable calendar, so busy days by our crowd model count as high season.
+//   low + lowOn: the cheaper price applies only on these days (`dates`, saturdays).
+//   low + dynamic: the price moves between low and eur. Where in that range is our estimate, from how
+//     busy the day is likely to be.
+// multi: published totals for consecutive days at the `eur` price; multiPct: published % off for N days.
+// Either gives a multi-day discount that also applies to days at the low price.
 SKI.PRICES = {
-  "astun-candanchu": { eur: 54.5, kind: "online", season: "2026/27", verified: true, src: "https://candanchu.com/es/forfaits", note: "One pass for both resorts. 59,50 € at the ticket office." },
-  baqueira: { eur: 74, kind: "high", season: "2026/27", verified: false, src: "https://www.vivla.com/es/blog/guia-baqueira", note: "Baqueira hadn't published its 2026/27 day price where we could read it. Guides quote 70–74 € depending on the card." },
-  formigal: { eur: 53.5, kind: "from", season: "2026/27", verified: true, src: "https://www.aramon.com/formigal-panticosa/tarifas-formigal-panticosa.html", note: "Online price varies by date. From 63 € at the ticket office." },
-  cerler: { eur: 50.1, kind: "from", season: "2026/27", verified: true, src: "https://www.aramon.com/cerler/tarifas-cerler.html", note: "Online price varies by date. From 59 € at the ticket office." },
-  javalambre: { eur: 36.1, kind: "from", season: "2026/27", verified: true, src: "https://www.aramon.com/javalambre/tarifas-javalambre.html", note: "Online price varies by date. From 42,50 € at the ticket office." },
-  molina: { eur: 57, kind: "online", season: "2026/27", verified: true, src: "https://www.masella.com/ca/paginas/preus_forfets_alp2500", note: "Alp2500 pass, La Molina and Masella. 60 € at the ticket office. La Molina only: 49 €." },
-  portdelcomte: { eur: 45.5, kind: "high", season: "2026/27", verified: true, src: "https://portdelcomte.net/tarifes-generals/", note: "Low season 39 €." },
+  "astun-candanchu": { eur: 54.5, kind: "online", season: "2026/27", verified: true, src: "https://candanchu.com/es/forfaits",
+    multi: { 2: 107.5, 3: 159.5, 4: 199, 5: 237 }, note: "One pass for both resorts. Same price every day. The ticket office charges more." },
+  baqueira: { eur: 74, kind: "single", season: "2026/27", verified: true, src: "https://www.baqueira.es/es/tarifas",
+    multi: { 2: 137.5, 3: 203.5, 4: 259.5, 5: 312.5, 6: 359, 7: 388.5 }, note: "Same price every day. Insurance is optional, 4 € a day." },
+  formigal: { eur: 63, low: 53.5, dynamic: true, kind: "dynamic", season: "2026/27", verified: true, src: "https://www.aramon.com/formigal-panticosa/tarifas-formigal-panticosa.html",
+    multiPct: { 5: 3, 6: 5, 7: 8 }, note: "Dynamic: online from 53,50 €, ticket office from 63 €. We put quiet days at the online price and busy days near the ticket-office price." },
+  cerler: { eur: 59, low: 50.1, dynamic: true, kind: "dynamic", season: "2026/27", verified: true, src: "https://www.aramon.com/cerler/tarifas-cerler.html",
+    multiPct: { 5: 3, 6: 5, 7: 8 }, note: "Dynamic: online from 50,10 €, ticket office from 59 €. We put quiet days at the online price and busy days near the ticket-office price." },
+  javalambre: { eur: 42.5, low: 36.1, dynamic: true, kind: "dynamic", season: "2026/27", verified: true, src: "https://www.aramon.com/javalambre/tarifas-javalambre.html",
+    multiPct: { 2: 5, 3: 10, 4: 15, 5: 20 }, note: "Dynamic: online from 36,10 €, ticket office from 42,50 €. We put quiet days at the online price and busy days near the ticket-office price." },
+  molina: { eur: 57, kind: "online", season: "2026/27", verified: true, src: "https://www.masella.com/ca/paginas/preus_forfets_alp2500",
+    multi: { 2: 111.5, 3: 167.5, 4: 223.5, 10: 524.5 }, note: "Alp2500 pass, La Molina and Masella. 60 € at the ticket office. La Molina only: 49 €." },
+  portdelcomte: { eur: 45.5, low: 39, kind: "high", season: "2026/27", verified: true, src: "https://portdelcomte.net/tarifes-generals/",
+    highOn: { weekends: true, dates: [["2026-12-07", "2026-12-08"], ["2026-12-21", "2027-02-28"], ["2027-03-22", "2027-03-29"]] },
+    multi: { 2: 87 }, note: "High season 45,50 €: every weekend, 7–8 December, 21 December to 28 February and 22–29 March. Other days 39 €." },
   nuria: { eur: 41, kind: "train", season: "2026/27", verified: true, src: "https://pirineu365.cat/valldenuria/estacio/tarifes/", note: "Rack railway from Queralbs plus ski pass. Ski pass alone 23,50 €." },
-  vallter: { eur: 35, kind: "online", season: "2026/27", verified: true, src: "https://pirineu365.cat/vallter/estacio/tarifes/", note: "About 3 € more at the ticket office." },
-  portaine: { eur: 44, kind: "online", season: "2026/27", verified: true, src: "https://pirineu365.cat/portaine/estacio/tarifes/", note: "About 3 € more at the ticket office." },
-  espot: { eur: 39, kind: "online", season: "2026/27", verified: true, src: "https://pirineu365.cat/espotesqui/estacio/tarifes/", note: "About 3 € more at the ticket office." },
-  boi: { eur: 44, kind: "single", season: "2024/25", verified: false, src: "https://pirineu365.cat/en/boitaull/resort/rates/", note: "No 2026/27 price found. This is the last published adult day price, from November 2024." },
-  grandvalira: { eur: 69, kind: "from", season: "2026/27", verified: false, src: "https://www.caranvasports.com/blogs/esqui/forfait-andorra-2026-27-grandvalira-pal-arinsal-ordino-arcalis", note: "Grandvalira only shows prices for chosen dates (dynamic). 69 € is a reseller's 2026/27 adult price. It's up to 15% cheaper online in advance." },
-  palarinsal: { eur: null, kind: "from", season: "2026/27", verified: false, src: "https://www.palarinsal.com/en/ski-pass/day-pass", note: "Dynamic prices, only shown for chosen dates. Up to 15% off online in advance." },
-  arcalis: { eur: null, kind: "from", season: "2026/27", verified: false, src: "https://www.ordinoarcalis.com/en/ski-pass/day", note: "Dynamic prices, only shown for chosen dates. Buying 2+ days also covers Pal Arinsal." },
-  grandtourmalet: { eur: 52, kind: "single", season: "2025/26", verified: false, src: "https://www.skiinfo.fr/pyrenees/la-mongie-bareges/forfaits-de-ski.html", note: "No 2026/27 price found. Last listed adult day price (May 2025)." },
-  saintlary: { eur: 54.5, kind: "single", season: "2025/26", verified: false, src: "https://www.altiservice.com/sites/default/files/2025-09/2025_Saint-Lary_Hiver_Fiche-Tarifs_paysage_v5.pdf", note: "No 2026/27 price found. Official 2025/26 price before online discounts of 15–20%." },
-  peyragudes: { eur: 51, kind: "single", season: "2026/27", verified: false, src: "https://www.alti-mag.com/tarifs-forfaits-de-ski/forfaits-de-ski-pyrenees", note: "From a ski-price guide; the resort publishes its grid as an image. Online Early Ski deals up to 40% off." },
-  cauterets: { eur: 46, kind: "single", season: "2026/27", verified: true, src: "https://www.cauterets.com/faire-du-ski/comment-choisir-son-forfait-hiver/", note: "Online promo days up to 40% off." },
-  gourette: { eur: 45, kind: "single", season: "2026/27", verified: true, src: "https://www.gourette.com/la-station-en-hiver/le-ski/acheter-son-forfait-de-ski/", note: "" },
-  fontromeu: { eur: 49.5, kind: "from", season: "2026/27", verified: false, src: "https://guide-ski.fr/?p=10382", note: "From a ski guide; the resort's own prices are in the Altiservice shop." },
-  lesangles: { eur: 47, kind: "single", season: "2026/27", verified: false, src: "https://www.skiinfo.fr/pyrenees/les-angles/forfaits-de-ski-saison.html", note: "Listed by Skiinfo (updated August 2026), not the resort." },
-  sierranevada: { eur: 66, kind: "high", season: "2026/27", verified: false, src: "https://www.granadadirect.com/sierra-nevada/forfait/", note: "Sierra Nevada prices change with its calendar and the official page shows no figure. Guides quote 52–69 € for adults; 66 € is the high-season figure." },
-  valdezcaray: { eur: 29, kind: "high", season: "2026/27", verified: true, src: "https://www.valdezcaray.es/tarifas-y-calendario/", note: "Low season 22,50 €." },
-  altocampoo: { eur: 40, kind: "online", season: "2026/27", verified: true, src: "https://altocampoo.com/tarifas/", note: "42 € at the ticket office." },
-  sanisidro: { eur: null, kind: "single", season: "2026/27", verified: false, src: "https://www.dipuleon.es", note: "No 2026/27 price found." },
-  manzaneda: { eur: 28, kind: "high", season: "2026/27", verified: true, src: "https://www.manzaneda.com/tarifas/tarifas-invierno", note: "Low season 23 €." },
-  pinilla: { eur: null, kind: "single", season: "2026/27", verified: false, src: "https://lapinilla.es", note: "No 2026/27 price found. The season is planned from 26 Dec 2026 to 28 Mar 2027." },
-  valdesqui: { eur: 47, kind: "window", season: "2026/27", verified: true, src: "https://valdesqui.es/forfait-de-dia/", note: "36 € if fewer than 11 km are open. 41 € on skier's day." },
-  covatilla: { eur: 29, kind: "high", season: "2025/26", verified: false, src: "https://www.sierradebejar-lacovatilla.com/tarifas-forfait/", note: "Official table, but it may still be last season's: its calendar is labelled 2025-2026. Low season 20 €." },
-  "3vallees": { eur: 84.2, kind: "from", season: "2026/27", verified: true, src: "https://www.les3vallees.com/fr/guide/tous-les-forfaits-de-ski/forfaits-journees", note: "From 19 December. Saturdays about 67 €." },
-  tignes: { eur: 78, kind: "single", season: "2026/27", verified: true, src: "https://www.tignes.net/ski/forfaits-ski", note: "Tignes–Val d'Isère area. Tignes only 70 €." },
-  chamonix: { eur: 77, kind: "high", season: "2026/27", verified: false, src: "https://www.freeride.com/ski-resorts/chamonix/lift-tickets/", note: "Le Pass, dynamic pricing. From 49 € booked early online (official)." },
+  vallter: { eur: 35, kind: "online", season: "2026/27", verified: true, src: "https://pirineu365.cat/vallter/estacio/tarifes/", note: "3 € more at the ticket office. On high-season days you must buy in advance." },
+  portaine: { eur: 44, kind: "online", season: "2026/27", verified: true, src: "https://pirineu365.cat/portaine/estacio/tarifes/",
+    multi: { 2: 86, 3: 127.5, 4: 171 }, note: "3 € more at the ticket office. Same price every day." },
+  espot: { eur: 39, kind: "online", season: "2026/27", verified: true, src: "https://pirineu365.cat/espotesqui/estacio/tarifes/",
+    multi: { 2: 77, 3: 114, 4: 153 }, note: "3 € more at the ticket office. Same price every day." },
+  boi: { eur: 49, kind: "online", season: "2026/27", verified: false, src: "https://pirineu365.cat/boitaull/estacio/tarifes/",
+    multi: { 2: 96, 3: 142.5, 4: 195 }, note: "The resort's current page, but it doesn't name the season. 3 € more at the ticket office." },
+  grandvalira: { eur: 66.5, kind: "online", season: "2026/27", verified: true, src: "https://www.grandvalira.com/en/ski-pass/day",
+    note: "Dynamic: the official shop prices each date. 3 days, 15–17 January 2027 (a weekend), cost 199,50 € online (66,50 € a day) and 208,50 € at the ticket office. Infonieve lists 69 € a day. Other dates will differ." },
+  palarinsal: { eur: 55, kind: "window", season: "2026/27", verified: false, src: "https://www.arinsal.co.uk/lift-pass/",
+    multi: { 2: 101 }, note: "From a local guide's price table; the resort only shows prices for chosen dates. A reseller lists 53 €. Up to 15% off online in advance. 2+ days also cover Ordino Arcalís." },
+  arcalis: { eur: 51, kind: "window", season: "2026/27", verified: false, src: "https://www.skicenter.es/en/experiencias/oa-forfait-1-dia", note: "Ticket-office price from a ski shop; the resort only shows prices for chosen dates. A reseller lists 49 €. 2+ days also cover Pal Arinsal." },
+  grandtourmalet: { eur: 55, kind: "single", season: "2026/27", verified: true, src: "https://www.n-py.com/fr/grand-tourmalet/forfaits-ski",
+    multi: { 6: 294, 7: 345 }, note: "Public price, the same every day. N'PY's online dated passes can be cheaper." },
+  saintlary: { eur: 54.7, low: 41, kind: "single", season: "2026/27", verified: false, src: "https://ski-pas-cher.fr/stations/france/saint-lary-soulan/",
+    lowOn: { dates: [["2027-03-13", "2027-03-29"]] }, multi: { 5: 259.5, 6: 285 },
+    note: "From ski guides; Altiservice's shop shows no price without dates. 41 € from 13 March. Online early deals of 15–20%." },
+  peyragudes: { eur: 51, kind: "single", season: "2026/27", verified: true, src: "https://www.n-py.com/fr/peyragudes/forfaits-ski",
+    multi: { 6: 276, 7: 322 }, note: "Public price, the same every day. Online Early Ski deals up to 40% off." },
+  cauterets: { eur: 46, kind: "single", season: "2026/27", verified: true, src: "https://www.cauterets.com/faire-du-ski/comment-choisir-son-forfait-hiver/",
+    multi: { 6: 276 }, note: "Online promo days up to 40% off." },
+  gourette: { eur: 45, kind: "single", season: "2026/27", verified: true, src: "https://www.gourette.com/la-station-en-hiver/le-ski/acheter-son-forfait-de-ski/",
+    multi: { 6: 243 }, note: "Same price every day." },
+  fontromeu: { eur: 49.5, kind: "single", season: "2026/27", verified: false, src: "https://www.skiinfo.fr/pyrenees/font-romeu-pyrenees-2000/forfaits-de-ski",
+    multi: { 6: 256 }, note: "From ski guides; Altiservice's shop shows no price without dates. Spring days are about 42,50 €." },
+  lesangles: { eur: 47, kind: "single", season: "2026/27", verified: true, src: "https://forfait-ski.lesangles.com/fr/tarifs-billetterie-hiver",
+    multi: { 2: 92, 3: 138, 4: 182, 5: 225, 6: 235 }, note: "Same price every day. 15% off with the Pass Liberté card." },
+  sierranevada: { eur: 69, low: 55, dynamic: true, kind: "dynamic", season: "2026/27", verified: false, src: "https://viajes.nationalgeographic.com.es/a/esquiar-sierra-nevada-2026-fecha-apertura-precios-forfait-y-todas-novedades-temporada_26362",
+    note: "Dynamic: 55 to 69 € for adults, per a travel guide; the official site shows prices only for chosen dates. Where your days fall in that range is our estimate." },
+  valdezcaray: { eur: 29, low: 22.5, highOn: "busy", kind: "high", season: "2026/27", verified: true, src: "https://www.valdezcaray.es/tarifas-y-calendario/",
+    note: "High season 29 €, low season 22,50 €. The resort's calendar is an image, so we count weekends and holidays as high season. Wednesdays in low season 15 €." },
+  altocampoo: { eur: 40, kind: "online", season: "2026/27", verified: true, src: "https://altocampoo.com/tarifas/", note: "42 € at the ticket office. Plus a 6 € card. Wednesdays 27 €." },
+  sanisidro: { eur: 30, low: 22, highOn: "busy", kind: "high", season: "2026/27", verified: false, src: "https://www.nieveleonsanisidro.com/tarifas_forfaits_abonos_alquiler/forfaits/",
+    note: "High season 30 €, low season 22 €, as quoted from the official page (it refused automated reading). We count weekends and holidays as high season." },
+  manzaneda: { eur: 28, low: 23, kind: "high", season: "2026/27", verified: true, src: "https://www.manzaneda.com/tarifas/tarifas-invierno",
+    highOn: { weekends: true, holidays: true, dates: [["2026-12-05", "2026-12-08"], ["2026-12-25", "2027-01-06"], ["2027-02-06", "2027-02-10"], ["2027-03-20", "2027-03-28"]] },
+    multi: { 2: 50, 3: 72, 4: 94, 5: 115 }, note: "High season 28 €: weekends, holidays, 5–8 December, 25 December to 6 January, 6–10 February and 20–28 March. Other days 23 €; Tuesdays 16 €." },
+  pinilla: { eur: 39, kind: "single", season: "2025/26", verified: false, src: "https://www.infonieve.es/estacion-esqui/la-pinilla/ficha-tecnica/", note: "Last season's price. La Pinilla isn't opening in 2026/27." },
+  valdesqui: { eur: 47, kind: "window", season: "2026/27", verified: true, src: "https://valdesqui.es/forfait-de-dia/", note: "Same price in high and low season. 36 € if fewer than 11 km are open. 41 € on skier's day." },
+  covatilla: { eur: 29, low: 20, highOn: "busy", kind: "high", season: "2025/26", verified: false, src: "https://www.sierradebejar-lacovatilla.com/tarifas-forfait/",
+    multi: { 2: 54 }, note: "Official table, but it may still be last season's: its calendar is labelled 2025-2026. Low season 20 €. The calendar is an image, so we count weekends and holidays as high season." },
+  "3vallees": { eur: 84.2, low: 67.3, kind: "single", season: "2026/27", verified: true, src: "https://www.les3vallees.com/fr/guide/tous-les-forfaits-de-ski/forfaits-journees",
+    lowOn: { saturdays: true }, note: "From 19 December. Saturdays 67,30 €." },
+  tignes: { eur: 78, low: 67, kind: "single", season: "2026/27", verified: true, src: "https://www.tignes.net/ski/forfaits-ski",
+    lowOn: { dates: [["2026-11-28", "2026-12-11"], ["2027-04-24", "2027-05-02"]] }, note: "Tignes–Val d'Isère area. 67 € before 12 December and from 24 April. Tignes only 70 €." },
+  chamonix: { eur: 61.2, low: 49, dynamic: true, kind: "dynamic", season: "2026/27", verified: true, src: "https://domaineschamonix.montblancnaturalresort.com/fr/billetterie/chamonix-lepass",
+    note: "Le Pass, dynamic: 49 to 61,20 € for adults. Mont-Blanc Unlimited, with Courmayeur and more, is 75 to 104 €." },
 };
 SKI.RESORTS.forEach(r => { r.price = SKI.PRICES[r.id] || { eur: null, verified: false, note: "No price found." }; r.pass = r.price.eur; });
 
@@ -487,3 +526,52 @@ SKI.GUIDE = [
   { title: "Weekend versus a full trip",
     body: "For 2 days, stay within about 4h of everyone: the Pyrenees from Madrid, Barcelona, Bilbao or Zaragoza, or Sierra Nevada from the south. For 5+ days a big area (Grandvalira, Baqueira, Formigal or the Alps) is worth the drive, because you won't run out of terrain." },
 ];
+
+// Tolls for a car, researched 10 December 2026. Which roads a route uses, and which of them are tolled, comes
+// from OpenStreetMap via Valhalla (js/services.js). Prices are here, in three layers:
+//   barriers: a fixed price each time a tolled stretch passes within r km of the point. Catalonia's
+//     Generalitat roads and the tunnels charge like this, not per km.
+//   roads: € per km on a road, by road number. zones split a road by latitude (first match wins). A
+//     European number (E 15) only matches a stretch with no national number, in the given country.
+//   average: € per km for any other tolled road, by country, when we have no figure for it.
+// Each one-way trip pays each barrier once; there and back pays twice.
+SKI.TOLLS = {
+  barriers: [
+    { id: "vallvidrera", name: "Túnels de Vallvidrera (C-16)", lat: 41.43, lon: 2.095, r: 2.5, eur: 4.70,
+      note: "5,28 € on weekday rush hours.", src: "https://territori.gencat.cat/ca/03_infraestructures_i_mobilitat/carreteres/peatges-tarifes-descomptes/tarifes-peatges/" },
+    { id: "lesfonts", name: "C-16 Les Fonts (Sant Cugat–Terrassa)", lat: 41.525, lon: 2.03, r: 1.5, eur: 3.19,
+      note: "1,43 € on weekdays with a Via-T tag.", src: "https://www.autema.com/es/tarifas-y-descuentos/tarifas/" },
+    { id: "autema", name: "C-16 Autema (Terrassa–Manresa)", lat: 41.665, lon: 1.865, r: 3, eur: 9.76,
+      note: "5,81 € on weekdays with a Via-T tag.", src: "https://www.autema.com/es/tarifas-y-descuentos/tarifas/" },
+    { id: "cadi", name: "Túnel del Cadí (C-16)", lat: 42.3, lon: 1.835, r: 3, eur: 14.56,
+      note: "Free for some residents of the Cerdanya, Berguedà and Alt Urgell.", src: "https://territori.gencat.cat/ca/03_infraestructures_i_mobilitat/carreteres/peatges-tarifes-descomptes/tarifes-peatges/" },
+    { id: "vallcarca", name: "C-32 Vallcarca (Garraf)", lat: 41.245, lon: 1.86, r: 2.5, eur: 8.42, src: "https://territori.gencat.cat/ca/03_infraestructures_i_mobilitat/carreteres/peatges-tarifes-descomptes/tarifes-peatges/" },
+    { id: "cubelles", name: "C-32 Cubelles", lat: 41.21, lon: 1.68, r: 2, eur: 5.03, src: "https://territori.gencat.cat/ca/03_infraestructures_i_mobilitat/carreteres/peatges-tarifes-descomptes/tarifes-peatges/" },
+    { id: "calafell", name: "C-32 Calafell", lat: 41.2, lon: 1.58, r: 2, eur: 0.79, src: "https://territori.gencat.cat/ca/03_infraestructures_i_mobilitat/carreteres/peatges-tarifes-descomptes/tarifes-peatges/" },
+    { id: "envalira", name: "Túnel d'Envalira (CG-2)", lat: 42.549, lon: 1.715, r: 2, eur: 8.10,
+      note: "8,40 € from 1 January 2027. Free when the pass road is closed.", src: "https://www.altaveu.com/actualitat/infraestructures/peatge-tunel-envalira-encareix-prop-25-2026_72010_102.html" },
+    { id: "puymorens", name: "Tunnel du Puymorens (N 20)", lat: 42.565, lon: 1.81, r: 3, eur: 7.80, src: "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000053417660" },
+  ],
+  roads: [
+    // State section free since 11 Nov 2026; Álava 6 cents a km; Bizkaia 20% below the 2026 table (Bilbao–Altube 6,85 €, about 37 km)
+    { ref: "AP-68", zones: [{ minLat: 43.0, perKm: 0.148 }, { minLat: 42.75, perKm: 0.06 }, { perKm: 0 }],
+      src: "https://www.transportes.gob.es/ministerio/comunicacion/sala-prensa/mar-10112026-1347" },
+    { ref: "AP-15", perKm: 0.11, src: "https://zona-autopistas.com/autopistas-espanolas/autopista-ap-15/" },
+    { ref: "A 64", perKm: 0.079, src: "https://public-content.vinci-autoroutes.com/PDF/Tarifs-peage-asf/ASF-Guide-tarifaire-2026-maj062026.pdf" },
+    { ref: "A 61", perKm: 0.079, src: "https://mesinfos.fr/occitanie/prix-des-peages-quelles-hausses-sur-les-autoroutes-d-occitanie-en-2026-239213.html" },
+    // Lyon–Le Perthus on A7 + A9 is 55,50 € for about 470 km (ASF class 1 grid, June 2026)
+    { ref: "A 9", perKm: 0.115, src: "https://public-content.vinci-autoroutes.com/PDF/Tarifs-peage-asf/C1-TARIFS-WEB-2026-maille_maj062026.pdf" },
+    { ref: "A 7", perKm: 0.115, src: "https://public-content.vinci-autoroutes.com/PDF/Tarifs-peage-asf/C1-TARIFS-WEB-2026-maille_maj062026.pdf" },
+    // OpenStreetMap sometimes names the A9/A7 only by its European number; in Spain the E 15 (AP-7) is free
+    { ref: "E 15", country: "FR", label: "A 9 / A 7 (E 15)", perKm: 0.115, src: "https://public-content.vinci-autoroutes.com/PDF/Tarifs-peage-asf/C1-TARIFS-WEB-2026-maille_maj062026.pdf" },
+    // AREA class 1 grid, 1 Feb 2026: St-Quentin-Fallavier–Chambéry 13,40 € / 88 km; Aiton–Ste-Hélène 2,00 € / 17 km;
+    // Crolles–Chignin 6,70 € / 51 km; Voreppe–St-Quentin-Fallavier 13,70 € / 100 km; Chatuzange–Voreppe 11,30 € / 79 km
+    { ref: "A 43", perKm: 0.152, src: "https://voyage.aprr.fr/sites/default/files/2026-01/TARIFS_INTERNES_AREA.pdf" },
+    { ref: "A 430", perKm: 0.118, src: "https://voyage.aprr.fr/sites/default/files/2026-01/TARIFS_INTERNES_AREA.pdf" },
+    { ref: "A 41", perKm: 0.131, src: "https://voyage.aprr.fr/sites/default/files/2026-01/TARIFS_INTERNES_AREA.pdf" },
+    { ref: "A 48", perKm: 0.137, src: "https://voyage.aprr.fr/sites/default/files/2026-01/TARIFS_INTERNES_AREA.pdf" },
+    { ref: "A 49", perKm: 0.143, src: "https://voyage.aprr.fr/sites/default/files/2026-01/TARIFS_INTERNES_AREA.pdf" },
+  ],
+  // ASF trips in 2026 come to 0.08–0.12 €/km and AREA's to about 0.13; Spanish state toll roads 0.08–0.14 €/km
+  average: { ES: 0.10, FR: 0.11, AD: 0, PT: 0.08 },
+};

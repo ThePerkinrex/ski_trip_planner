@@ -52,6 +52,7 @@
         <div class="field-row">
           <label class="field"><span data-i18n="firstDay">First ski day</span><input type="date" id="start"></label>
           <label class="field"><span data-i18n="skiDays">Ski days</span><input type="number" id="days" min="1" max="10"></label>
+          <label class="field"><span data-i18n="nightsField">Nights</span><input type="number" id="nights" min="0" max="14"></label>
         </div>
         <p class="hint" id="forecastHint"></p>
         <p class="hint" data-i18n="calWhere">Each resort's card has a busy-days calendar under "Dates &amp; crowds". Click a day there to move your trip.</p>
@@ -81,7 +82,10 @@
       <div id="map" class="map" aria-label="Map of ski resorts and friends' home towns" data-i18n-aria="mapLabel"></div>
       <section class="ranking-col" aria-labelledby="rankHead">
         <div class="advisor" id="advisor" aria-live="polite"></div>
-        <h2 id="rankHead" class="section-head" data-i18n="ranking">Ranking for your group</h2>
+        <div class="rank-head">
+          <h2 id="rankHead" class="section-head" data-i18n="ranking">Ranking for your group</h2>
+          <div class="rank-filter" id="rankFilter" role="radiogroup" hidden></div>
+        </div>
         <ol class="ranking" id="ranking"></ol>
         <details class="out-of-range" id="outOfRange" hidden>
           <summary></summary>

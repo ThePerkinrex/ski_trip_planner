@@ -4,6 +4,7 @@ var SKI = window.SKI = window.SKI || {};
   const $ = sel => document.querySelector(sel);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmtH = SKI.fmtH, eur = SKI.eur, t = SKI.t;
+  const eur2 = n => SKI.eurExact(Math.round(n * 100) / 100);
   const uid = () => Math.random().toString(36).slice(2, 8);
 
   const WEIGHTS = ["snow", "certainty", "drive", "cost", "terrain", "crowds"].map(k => [k, t("w_" + k)]);
@@ -21,6 +22,8 @@ var SKI = window.SKI = window.SKI || {};
     ticket: '<path d="M3 8V6h18v2a2.5 2.5 0 0 0 0 5v5H3v-5a2.5 2.5 0 0 0 0-5Z"/><path d="M14 6v12" stroke-dasharray="2 2"/>',
     layers: '<path d="M12 3 3 8l9 5 9-5Z"/><path d="m3 12.5 9 5 9-5M3 17l9 5 9-5"/>',
     powder: '<path d="M7 15a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 8.5a3.5 3.5 0 0 1 .5 6.5"/><path d="M9 19h.01M12 21h.01M15 19h.01M12 17h.01"/>',
+    bed: '<path d="M3 19V6M3 15h18v4M21 15v-2.5A3.5 3.5 0 0 0 17.5 9H11v6"/><circle cx="7" cy="11.5" r="2"/>',
+    list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
     people: '<circle cx="7" cy="8" r="2.5"/><circle cx="17" cy="8" r="2.5"/><circle cx="12" cy="7" r="2.5"/><path d="M3 19v-1a4 4 0 0 1 4-4M21 19v-1a4 4 0 0 0-4-4M7 19v-1.5a5 5 0 0 1 10 0V19"/>',
   };
   const icon = (name, label) => `<svg class="ico" viewBox="0 0 24 24" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}>${ICONS[name]}</svg>`;
@@ -48,7 +51,7 @@ var SKI = window.SKI = window.SKI || {};
     car.driver = me.id;
     return {
       friends: [me], cars: [car],
-      start: nextFriday(), days: 3,
+      start: nextFriday(), days: 3, nights: 3,
       weights: { snow: 2, certainty: 3, drive: 3, cost: 2, terrain: 2, crowds: 1 },
       maxDrive: 7,
       regions: { ES: true, AD: true, FR: true, alps: false },
@@ -71,6 +74,8 @@ var SKI = window.SKI = window.SKI || {};
       });
     }
     out.cars = out.cars.map(c => ({ ...NEW_CAR, ...c }));
+    // plans from before the nights field: one night per ski day
+    if (!Number.isFinite(s.nights)) out.nights = out.days;
     out.offers = Array.isArray(s.offers) ? s.offers : [];
     out.useOffer = s.useOffer && typeof s.useOffer === "object" ? s.useOffer : {};
     out.friends.forEach(f => { if (!out.cars.some(c => c.id === f.car)) f.car = out.cars[0].id; });
@@ -93,9 +98,11 @@ var SKI = window.SKI = window.SKI || {};
   const state = loadState();
   const save = () => localStorage.setItem("ski:state", JSON.stringify(state));
 
-  const data = { drive: null, legs: null, forecast: null, history: null };
+  const data = { drive: null, legs: null, forecast: null, history: null, tolls: SKI.cachedTolls };
   let selectedId = null, rows = [], cardTab = "overview";
-  const status = { routes: "idle", forecast: "idle", history: "idle" };
+  const status = { routes: "idle", forecast: "idle", history: "idle", tolls: "idle" };
+  const tollProgress = { done: 0, of: 0 };
+  let tollRun = 0;
 
   // ---------- network ----------
   async function loadRoutes() {
@@ -117,6 +124,31 @@ var SKI = window.SKI = window.SKI || {};
       status.routes = "error";
     }
     render();
+    if (status.routes === "ok") loadTolls(origins);
+  }
+  /**
+   * Tolled stretches for every home town to every resort shown, and between home towns (for pickups).
+   * One request a second, so they load in the background: best-ranked resorts first, redrawing as they come.
+   */
+  async function loadTolls(origins) {
+    const run = ++tollRun;
+    const shown = [...rows].map(x => x.r);
+    const resorts = [...shown, ...SKI.RESORTS.filter(r => !shown.includes(r))].filter(r => state.regions[SKI.regionGroup(r)]);
+    const pairs = [
+      ...origins.flatMap(a => origins.filter(b => b !== a).map(b => ({ fromKey: a.key, toKey: b.key, a, b }))),
+      ...resorts.flatMap(r => origins.map(o => ({ fromKey: o.key, toKey: r.id, a: o, b: { lat: r.routeLat ?? r.lat, lon: r.routeLon ?? r.lon } }))),
+    ].filter(p => !SKI.cachedTolls(p.fromKey, p.toKey));
+    if (!pairs.length) return;
+    Object.assign(tollProgress, { done: 0, of: pairs.length });
+    status.tolls = "loading"; renderStatus();
+    let pending = 0;
+    await SKI.fetchTolls(pairs, () => {
+      tollProgress.done++;
+      // redraw every few answers, not every one
+      if (++pending >= 4) { pending = 0; render(); } else renderStatus();
+    }, () => run !== tollRun);
+    if (run !== tollRun) return;
+    status.tolls = "ok"; render();
   }
   async function load(kind, fn) {
     status[kind] = "loading"; renderStatus();
@@ -129,7 +161,7 @@ var SKI = window.SKI = window.SKI || {};
 
   function renderStatus() {
     const el = $("#status");
-    const names = { routes: t("st_routes"), forecast: t("st_forecast"), history: t("st_history") };
+    const names = { routes: t("st_routes"), forecast: t("st_forecast"), history: t("st_history"), tolls: t("st_tolls", tollProgress) };
     const loading = Object.keys(names).filter(k => status[k] === "loading").map(k => names[k]);
     const errs = Object.keys(names).filter(k => status[k] === "error").map(k => names[k]);
     el.innerHTML = loading.length ? esc(t("getting", { what: loading.join(", ") })) :
@@ -285,6 +317,7 @@ var SKI = window.SKI = window.SKI || {};
   function renderDates() {
     $("#start").value = state.start;
     $("#days").value = state.days;
+    $("#nights").value = state.nights;
     const forecastEnd = SKI.addDays(SKI.todayIso(), SKI.FORECAST_DAYS - 1);
     const end = SKI.addDays(state.start, state.days - 1);
     const hint = $("#forecastHint");
@@ -324,15 +357,17 @@ var SKI = window.SKI = window.SKI || {};
       tidyCars(); save(); renderFriends(); renderCars(); render();
     });
 
-    const bindNum = (id, key, min, max) => {
+    const bindNum = (id, key, min, max, before) => {
       const el = $("#" + id);
       el.value = state[key];
       el.addEventListener("change", () => {
         const v = Number(el.value);
-        if (Number.isFinite(v) && v >= min && v <= max) { state[key] = v; save(); renderDates(); render(); } else el.value = state[key];
+        if (Number.isFinite(v) && v >= min && v <= max) { before?.(v); state[key] = v; save(); renderDates(); render(); } else el.value = state[key];
       });
     };
-    bindNum("days", "days", 1, 10);
+    // nights follow the ski days until someone sets them to something else
+    bindNum("days", "days", 1, 10, v => { if (state.nights === state.days) state.nights = v; });
+    bindNum("nights", "nights", 0, 14);
     bindNum("maxDrive", "maxDrive", 1, 20);
     $("#start").addEventListener("change", e => { if (e.target.value) { state.start = e.target.value; save(); renderDates(); render(); } });
 
@@ -464,6 +499,14 @@ var SKI = window.SKI = window.SKI || {};
       pills.push(`<span class="badge b-powder" data-tip="${esc(t("powderSoonTip", { cm: Math.round(x.next7) }))}">${icon("powder")}${esc(t("powderSoon", { cm: Math.round(x.next7) }))}</span>`);
     return pills.join("");
   }
+  // "we found somewhere to stay here": shown once the group has added an offer for the resort
+  const staysFor = id => (state.offers || []).filter(o => o.resortId === id);
+  function staysBadge(x) {
+    const offers = staysFor(x.r.id);
+    if (!offers.length) return "";
+    const tip = t(x.cost.offer ? "staysTipUsed" : "staysTip", { list: offers.map(offerText).join(" · ") });
+    return `<span class="badge b-stay" data-tip="${esc(tip)}">${icon("bed")}${esc(t("staysN", { n: offers.length }))}</span>`;
+  }
   function rankRow(x, i) {
     const facts = [];
     if (x.maxH != null) facts.push(esc(t("longestDrive", { h: fmtH(x.maxH) })));
@@ -476,20 +519,42 @@ var SKI = window.SKI = window.SKI || {};
       <span class="pos">${i + 1}</span>
       <div><div class="name">${logo(x.r)}<span>${esc(x.r.name)}</span>${flag(x.r.country)}</div>
         <div class="facts">${facts.map(f => `<span>${f}</span>`).join("")}</div>
-        <div class="badges">${snowBadge(x)}${highlightPills(x, powderTrip)}</div>
+        <div class="badges">${snowBadge(x)}${staysBadge(x)}${highlightPills(x, powderTrip)}</div>
         <div class="bar" style="width:${x.score}%" aria-hidden="true"></div></div>
       <span class="score" aria-label="${esc(t("scoreAria", { s: x.score }))}">${x.score}</span></li>`;
   }
+  // ranking filter: every resort, or only those the group has found a place to stay at
+  let rankFilter = localStorage.getItem("ski:rankFilter") === "stays" ? "stays" : "all";
+  function renderRankFilter(nStays) {
+    const box = $("#rankFilter");
+    box.hidden = nStays === 0;
+    if (!nStays) return;
+    box.setAttribute("aria-label", t("filterLabel"));
+    const opt = (k, ic, label) => `<button type="button" role="radio" aria-checked="${rankFilter === k}" data-filter="${k}">${icon(ic)}<span>${esc(label)}</span></button>`;
+    box.innerHTML = opt("all", "list", t("filterAll")) + opt("stays", "bed", t("filterStays", { n: nStays }));
+  }
   function renderRanking() {
-    const inRange = rows.filter(x => !x.tooFar);
-    const out = rows.filter(x => x.tooFar);
-    $("#ranking").innerHTML = inRange.length ? inRange.map(rankRow).join("") :
-      `<li class="empty">${esc(t("noneFit", { h: state.maxDrive }))}</li>`;
+    const nStays = rows.filter(x => staysFor(x.r.id).length).length;
+    const onlyStays = rankFilter === "stays" && nStays > 0;
+    renderRankFilter(nStays);
+    // rank numbers stay those of the full list, so a filtered list still says where each resort stands
+    const numbered = rows.map((x, i) => ({ x, i }));
+    const keep = ({ x }) => !onlyStays || staysFor(x.r.id).length;
+    const inRange = numbered.filter(({ x }) => !x.tooFar).filter(keep);
+    const out = numbered.filter(({ x }) => x.tooFar).filter(keep);
+    $("#ranking").innerHTML = inRange.length ? inRange.map(({ x, i }) => rankRow(x, i)).join("") :
+      `<li class="empty">${esc(onlyStays ? t("noStaysInRange", { h: state.maxDrive }) : t("noneFit", { h: state.maxDrive }))}</li>`;
     const det = $("#outOfRange");
     det.hidden = out.length === 0;
     det.querySelector("summary").textContent = t("moreOut", { n: out.length, h: state.maxDrive });
-    det.querySelector("ol").innerHTML = out.map((x, i) => rankRow(x, inRange.length + i)).join("");
+    det.querySelector("ol").innerHTML = out.map(({ x, i }) => rankRow(x, i)).join("");
   }
+  $("#rankFilter").addEventListener("click", e => {
+    const b = e.target.closest("[data-filter]"); if (!b) return;
+    rankFilter = b.dataset.filter;
+    localStorage.setItem("ski:rankFilter", rankFilter);
+    renderRanking();
+  });
   function renderAdvisor() {
     const notes = SKI.advise(state, rows, status);
     $("#advisor").innerHTML = `<h2>${t("ourRead")}</h2><ul>${notes.map(n => `<li>${n.id
@@ -581,20 +646,34 @@ var SKI = window.SKI = window.SKI || {};
     if (!x) { tk.innerHTML = ""; return; }
     selectedId = x.r.id;
     const r = x.r;
-    const nights = Math.max(0, state.days - 1);
+    const nights = state.nights;
     const meta = rows.meta;
 
     const carRows = x.cars.map(c => `<tr><td>${carDot(c.car)}${esc(c.label)}</td><td>${esc(c.ready ? c.pickupOrder.join(t("then")) : "–")}</td>
       <td class="num">${c.ready ? fmtH(c.hours) : "–"}</td><td class="num">${c.ready ? Math.round(c.km) + " km" : "–"}</td>
-      <td class="num">${c.ready ? eur(c.cost) : "–"}</td></tr>`).join("");
+      <td class="num">${c.ready && c.toll ? eur(c.toll.eur) : "–"}</td><td class="num">${c.ready ? eur(c.cost) : "–"}</td></tr>`).join("");
+    // what each car pays in tolls, one way, and how we priced it
+    const tollLines = x.cars.filter(c => c.ready && c.toll?.items.length).map(c => {
+      const merged = [];
+      c.toll.items.forEach(it => {
+        const m = merged.find(y => y.name === it.name && y.how === it.how);
+        if (m) { m.eur += it.eur; m.km = (m.km || 0) + (it.km || 0); } else merged.push({ ...it });
+      });
+      const list = merged.map(it => `${esc(it.name)} ${eur2(it.eur)}${it.how === "average" ? ` <span class="hint">(${esc(t("tollAvg", { km: Math.round(it.km) }))})</span>` : it.how === "road" ? ` <span class="hint">(${Math.round(it.km)} km)</span>` : ""}${it.note ? ` <span class="hint">${esc(it.note)}</span>` : ""}`).join("; ");
+      return `<li>${carDot(c.car)}<b>${esc(c.label)}</b>: ${list}</li>`;
+    }).join("");
+    const tollsBlock = !x.routesReady ? "" : x.cost.tollsReady
+      ? (tollLines ? `<h3>${t("tollsOneWay")}</h3><ul class="toll-list">${tollLines}</ul>` : `<p class="source">${t("noTollsOnRoute")}</p>`)
+      : `<p class="source">${t("tollsLoading")}</p>`;
     const personRows = x.drives.map(d => `<tr><td>${esc(d.name)}${d.driver ? t("driving") : ""}</td><td>${d.carRef ? carDot(d.carRef) : ""}${esc(d.car)}</td>
-      <td class="num">${d.hours != null ? fmtH(d.hours) : "–"}</td><td class="num">${d.fuel != null ? eur(d.fuel) : "–"}</td></tr>`).join("");
+      <td class="num">${d.hours != null ? fmtH(d.hours) : "–"}</td><td class="num">${d.share != null ? eur(d.share) : "–"}</td></tr>`).join("");
     const parts = WEIGHTS.map(([k, label]) => {
       const v = Math.round(x.parts[k] * 100), off = state.weights[k] === 0;
       return `<div class="part ${off ? "off" : ""}"><span>${label}</span><span class="track"><span class="fill" style="width:${v}%"></span></span><span class="val">${v}</span></div>`;
     }).join("");
     const warn = [];
-    if (!x.open) warn.push(t("closedMonth"));
+    if (x.closedSeason) warn.push(t("closedSeason", { season: SKI.seasonOf(state.start) }));
+    else if (!x.open) warn.push(t("closedMonth"));
     if (x.tooFar) warn.push(t("overLimit", { h: state.maxDrive }));
 
     const forecastIntro = meta.beyondForecast
@@ -623,13 +702,14 @@ var SKI = window.SKI = window.SKI || {};
       trip: [t("tabTrip"), () => `
         <h3>${t("costPP")}</h3>
         ${costTable(x)}
-        <p class="source ${r.price.verified ? "" : "price-flag"}">${esc(r.price.verified ? t("officialPrice", { season: r.price.season }) : r.pass == null ? t("noPrice") : t("notConfirmed", { season: r.price.season }))} ${esc(r.price.note || "")} ${r.price.src ? `<a href="${esc(r.price.src)}" target="_blank" rel="noopener">${t("priceSource")}</a>.` : ""} ${t("noTolls")}</p>
-        <h3>${t("whereStay")}</h3>
+        <p class="source ${r.price.verified ? "" : "price-flag"}">${esc(r.price.verified ? t("officialPrice", { season: r.price.season }) : r.pass == null ? t("noPrice") : t("notConfirmed", { season: r.price.season }))} ${esc(r.price.note || "")} ${r.price.src ? `<a href="${esc(r.price.src)}" target="_blank" rel="noopener">${t("priceSource")}</a>.` : ""}</p>
+        <h3 class="with-ico">${icon("bed")}${t("whereStay")}${staysFor(r.id).length ? ` <span class="badge b-stay">${esc(t("staysN", { n: staysFor(r.id).length }))}</span>` : ""}</h3>
         ${offersBlock(x)}
         <h3>${t("gettingThere")}</h3>
-        ${x.cars.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${t("hCar")}</th><th>${t("hRoute")}</th><th class="num">${t("hWheel")}</th><th class="num">${t("hOneWay")}</th><th class="num">${t("hCarCost")}</th></tr></thead><tbody>${carRows}</tbody></table></div>
+        ${x.cars.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${t("hCar")}</th><th>${t("hRoute")}</th><th class="num">${t("hWheel")}</th><th class="num">${t("hOneWay")}</th><th class="num">${t("hTolls")}</th><th class="num">${t("hCarCost")}</th></tr></thead><tbody>${carRows}</tbody></table></div>
         <div class="tbl-wrap"><table class="tbl tbl-gap"><thead><tr><th>${t("hWho")}</th><th>${t("hCar")}</th><th class="num">${t("hTimeInCar")}</th><th class="num">${t("hShare")}</th></tr></thead><tbody>${personRows}</tbody></table></div>
-        <p class="source">${esc(t("osrmSource"))}${r.routeLat ? esc(t("queralbs")) : ""}</p>` : `<p class="source">${t("addTowns")}</p>`}`],
+        ${tollsBlock}
+        <p class="source">${esc(t("osrmSource"))}${r.routeLat ? esc(t("queralbs")) : ""} ${esc(t("tollSource"))}</p>` : `<p class="source">${t("addTowns")}</p>`}`],
     };
     if (!tabs[cardTab]) cardTab = "overview";
     const peak = Math.max(...x.crowdDays.map(d => d.level));
@@ -752,7 +832,7 @@ var SKI = window.SKI = window.SKI || {};
   function offersBlock(x) {
     const priced = x.cost.offers;
     const groupSize = state.friends.length;
-    const nights = Math.max(0, state.days - 1);
+    const nights = state.nights;
     const list = priced.length ? `<div class="offers" role="radiogroup" aria-label="${esc(t("whichStay"))}">
         ${priced.map(p => `<div class="offer">
           <label><input type="radio" name="use-${x.r.id}" value="${p.o.id}" ${x.cost.offer?.id === p.o.id ? "checked" : ""}>
@@ -815,19 +895,37 @@ var SKI = window.SKI = window.SKI || {};
     });
   }
   function costTable(x) {
-    const r = x.r, c = x.cost, nights = Math.max(0, state.days - 1);
+    const r = x.r, c = x.cost, nights = state.nights;
+    const L = c.liftInfo;
+    // days grouped by price, e.g. 2 high-season days and 1 low-season day
+    const groups = [];
+    L.days.forEach(d => {
+      const g = groups.find(x => Math.abs(x.price - d.price) < 0.005);
+      g ? g.n++ : groups.push({ price: d.price, tier: d.tier, n: 1 });
+    });
+    const tierText = g => (g.tier === "high" || g.tier === "low" ? t("tier_" + g.tier) : "");
+    const varies = !c.liftEstimated && (groups.length > 1 || L.days.some(d => d.tier !== "std"));
     const passLabel = c.liftEstimated ? t("passEst", { e: eur(c.dayPass) })
+      : varies ? t("passAvg", { e: SKI.eurExact(Math.round(c.dayPass * 100) / 100) })
       : t("passDay", { p: SKI.eurExact(r.pass), kind: r.price.kind ? t("k_" + r.price.kind) : "" });
+    let liftLine = t("liftPass", { n: state.days, p: passLabel });
+    if (varies) {
+      const list = groups.map(g => t("dayGroup", { n: g.n, p: SKI.eurExact(g.price), tier: tierText(g) })).join(", ");
+      liftLine = t("liftMix", { n: state.days, list });
+      if (L.guessed) liftLine += t(r.price.dynamic ? "liftDynNote" : "liftBusyNote");
+    }
+    if (L.factor < 0.995) liftLine += t("multiOff", { pct: Math.round((1 - L.factor) * 100) });
     const lines = [];
     if (c.offer?.kind === "pack") {
       lines.push([offerText(c.offer), c.pack]);
       if (c.extraDays) lines.push([t("moreDays", { n: c.extraDays, p: passLabel }), c.lift]);
       if (c.extraNights) lines.push([t("moreNights", { n: c.extraNights, e: eur(r.lodging) }), c.lodging]);
     } else {
-      lines.push([t("liftPass", { n: state.days, p: passLabel }), c.lift]);
+      lines.push([liftLine, c.lift]);
       lines.push([c.offer ? t("lodgingOffer", { o: offerText(c.offer), e: eur(c.perNight) }) : t("lodgingEst", { n: nights, e: eur(r.lodging) }), c.lodging]);
     }
-    lines.push([t("carAvg"), x.routesReady ? c.travel : null]);
+    lines.push([t("carAvg"), x.routesReady ? c.travel - c.tolls : null]);
+    lines.push([c.tollsReady || !x.routesReady ? t("tollsAvg") : t("tollsAvgLoading"), x.routesReady && c.tollsReady ? c.tolls : null]);
     return `<table class="tbl"><tbody>${lines.map(([l, v]) => `<tr><td>${esc(l)}</td><td class="num">${v == null ? "–" : eur(v)}</td></tr>`).join("")}</tbody>
       <tfoot><tr><td>${t("totalAbout")}</td><td class="num">${eur(c.total)}</td></tr></tfoot></table>`;
   }
@@ -896,7 +994,7 @@ var SKI = window.SKI = window.SKI || {};
   function renderSummaries() {
     const n = state.friends.length, c = state.cars.length, located = state.friends.filter(f => f.place).length;
     $("#sumWho").textContent = t("sumWho", { n, c, k: n - located });
-    $("#sumWhen").textContent = t("sumWhen", { day: dayLabel(state.start), n: state.days });
+    $("#sumWhen").textContent = t("sumWhen", { day: dayLabel(state.start), n: state.days, k: state.nights });
     const top = WEIGHTS.filter(([k]) => state.weights[k] > 0).sort((a, b) => state.weights[b[0]] - state.weights[a[0]]);
     const best = top.filter(([k]) => state.weights[k] === state.weights[top[0]?.[0]]).map(([, l]) => l.toLowerCase());
     $("#sumPrefs").textContent = best.length ? t("sumPrefs", { list: best.slice(0, 2).join(t("and")) + (best.length > 2 ? t("andMore") : ""), h: state.maxDrive }) : t("nothingWeighted");
