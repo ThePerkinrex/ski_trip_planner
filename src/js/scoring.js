@@ -432,6 +432,9 @@ SKI.evaluate = function (state, data) {
   const nights = state.nights ?? state.days;
   const today = SKI.todayIso();
   const forecastEnd = addDays(today, SKI.FORECAST_DAYS - 1);
+  // a trip in a later season: this season's forecast, snow depth and snowfall say nothing about it
+  const tripSeason = SKI.seasonOf(state.start), nowSeason = SKI.seasonOf(today);
+  const laterSeason = tripSeason > nowSeason;
   const located = state.friends.filter(f => f.place);
 
   const rows = SKI.RESORTS.filter(r => state.regions[SKI.regionGroup(r)]).map(r => {
@@ -476,7 +479,7 @@ SKI.evaluate = function (state, data) {
     const certainty = 1 - (1 - natural) * (1 - SNOWMAKING_COVER[r.snowmaking]);
 
     // ---- snow amount: live forecast when the dates are close, typical amounts when they're not ----
-    const fc = forecast?.[r.id];
+    const fc = laterSeason ? null : forecast?.[r.id];
     let fresh = null, tripSnow = null, rainDays = 0, coverage = 0, last60 = null, next7 = null;
     const depth = fc?.depthCm ?? null;
     if (fc) {
@@ -532,6 +535,6 @@ SKI.evaluate = function (state, data) {
 
   rows.forEach(x => { x.score = scoreOf(state.weights, x.parts); });
   rows.sort((a, b) => (a.tooFar - b.tooFar) || (b.score - a.score));
-  rows.meta = { costRange: { lo, hi }, forecastEnd, beyondForecast: state.start > forecastEnd, forecastFrom: addDays(state.start, -(SKI.FORECAST_DAYS - 1)) };
+  rows.meta = { costRange: { lo, hi }, laterSeason: laterSeason ? { season: tripSeason, now: nowSeason } : null, forecastEnd, beyondForecast: state.start > forecastEnd, forecastFrom: addDays(state.start, -(SKI.FORECAST_DAYS - 1)) };
   return rows;
 };

@@ -348,7 +348,10 @@ var SKI = window.SKI = window.SKI || {};
     const end = SKI.addDays(state.start, state.days - 1);
     const hint = $("#forecastHint");
     const range = (state.days > 1 ? t("range", { a: SKI.longDate(state.start), b: SKI.longDate(end) }) : SKI.longDate(state.start)) + ". ";
-    if (state.start > forecastEnd) {
+    const tripSeason = SKI.seasonOf(state.start), nowSeason = SKI.seasonOf(SKI.todayIso());
+    if (tripSeason > nowSeason) {
+      hint.textContent = range + t("fcLaterSeason", { season: tripSeason, now: nowSeason });
+    } else if (state.start > forecastEnd) {
       const from = SKI.addDays(state.start, -(SKI.FORECAST_DAYS - 1));
       hint.textContent = range + t("fcBeyond", { end: SKI.longDate(forecastEnd), from: SKI.longDate(from) });
     } else if (end > forecastEnd) {
@@ -398,7 +401,7 @@ var SKI = window.SKI = window.SKI || {};
     $("#start").addEventListener("change", e => { if (e.target.value) { state.start = e.target.value; save(); renderDates(); render(); } });
 
     $("#weights").innerHTML = WEIGHTS.map(([k, label]) => `
-      <label class="weight"><span>${label}</span>
+      <label class="weight"><span>${label}${k === "snow" ? `<span class="w-tag" id="snowTag" hidden></span>` : ""}</span>
         <input type="range" min="0" max="5" step="1" data-k="${k}" value="${state.weights[k]}">
         <output>${state.weights[k]}</output></label>`).join("");
     $("#weights").addEventListener("input", e => {
@@ -794,9 +797,10 @@ var SKI = window.SKI = window.SKI || {};
       snow: [t("tabSnow"), () => `
         <h3>${t("howReliable")}</h3>
         ${pastWintersChart(x)}
+        ${meta.laterSeason ? `<p class="beyond">${esc(t("snowLaterSeason", { season: meta.laterSeason.season }))}</p>` : `
         <h3>${t(meta.beyondForecast ? "latestFc" : "snowAround")}</h3>
         ${forecastIntro}
-        ${forecastChart(x)}`],
+        ${forecastChart(x)}`}`],
       crowds: [t("tabCrowds"), () => `
         <h3>${t("busyAround")}</h3>
         ${calendarHtml(x)}
@@ -1130,6 +1134,13 @@ var SKI = window.SKI = window.SKI || {};
     const end = SKI.addDays(state.start, state.days - 1);
     const range = state.days > 1 ? t("range", { a: dayLabel(state.start), b: dayLabel(end) }) : dayLabel(state.start);
     $("#tripLine").textContent = t("tripLine", { days: state.days, range, n, c });
+    // planning a later season: say so where it's always in view
+    const later = rows.meta?.laterSeason, pill = $("#seasonPill");
+    pill.hidden = !later;
+    if (later) {
+      pill.innerHTML = `${icon("calendar")}${esc(t("seasonPill", { season: later.season }))}`;
+      pill.dataset.tip = t("seasonPillTip", { season: later.season, now: later.now });
+    }
   }
 
   // one-line summaries shown next to each settings heading, useful when the section is folded
@@ -1149,6 +1160,8 @@ var SKI = window.SKI = window.SKI || {};
 
   function render() {
     rows = SKI.evaluate(state, data);
+    const later = rows.meta?.laterSeason, tag = $("#snowTag");
+    if (tag) { tag.hidden = !later; tag.textContent = t("snowPastOnly"); tag.dataset.tip = later ? t("snowPastOnlyTip", { season: later.season }) : ""; }
     renderStatus(); renderTripLine(); renderAdvisor(); renderRanking(); renderTicket(); renderMap(); renderSummaries();
     const sel = SKI.RESORTS.find(r => r.id === selectedId);
     $("#navCardLabel").textContent = sel ? sel.name : t("navCard");

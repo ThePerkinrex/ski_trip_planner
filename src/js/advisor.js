@@ -91,7 +91,9 @@ SKI.advise = function (state, rows, status) {
     notes.push({ text: t("a_weekend") });
   }
 
-  if (meta.beyondForecast) {
+  if (meta.laterSeason) {
+    notes.push({ text: t("a_laterSeason", { season: meta.laterSeason.season, now: meta.laterSeason.now }) });
+  } else if (meta.beyondForecast) {
     notes.push({ text: t("a_beyond", { end: longDate(meta.forecastEnd), from: longDate(meta.forecastFrom) }) });
   } else if (status.forecast === "ok") {
     notes.push({ text: t("a_inside") });
