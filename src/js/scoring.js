@@ -220,7 +220,8 @@ function kmToSegment([la, lo], [a1, o1], [a2, o2]) {
 const nearRun = (b, pts) => pts.some((p, i) => kmToSegment([b.lat, b.lon], p, pts[Math.min(i + 1, pts.length - 1)]) <= b.r);
 /**
  * Price one way's tolled stretches (from js/services.js) with SKI.TOLLS.
- * Returns { eur, items: [{ name, eur, how: barrier | road | average, km? }] }.
+ * Returns { eur, items: [{ name, eur, how: barrier | road | average, km?, shields? (road numbers),
+ *   id/road/kind (barriers) }] }.
  */
 SKI.tollCost = function (runs) {
   const T = SKI.TOLLS, items = [];
@@ -230,22 +231,25 @@ SKI.tollCost = function (runs) {
     const hits = T.barriers.filter(b => !paid.has(b.id) && nearRun(b, run.pts));
     if (hits.length || T.barriers.some(b => paid.has(b.id) && nearRun(b, run.pts))) {
       // a barrier road: the barriers are the price, whatever its length
-      hits.forEach(b => { paid.add(b.id); items.push({ name: b.name, eur: b.eur, how: "barrier", note: b.note }); });
+      hits.forEach(b => { paid.add(b.id); items.push({ id: b.id, name: b.name, road: b.road, kind: b.kind, motorway: b.motorway, eur: b.eur, how: "barrier", note: b.note }); });
       continue;
     }
     const mid = run.pts[Math.floor(run.pts.length / 2)];
     const country = SKI.countryAt(mid[0], mid[1]);
     const road = T.roads.find(r => r.ref === run.ref)
       || (!run.ref && T.roads.find(r => r.country === country && run.names?.includes(r.ref)));
-    const name = road?.label || run.ref || run.names?.[0] || SKI.t("tollRoad");
+    const ref = road?.ref ?? run.ref ?? "";
+    // road numbers to show as signs: the road's own, else the stretch's, else its first name if that's a number
+    const shields = road?.shields || (ref ? [ref] : (run.names || []).filter(n => /^[A-Z]{1,3}[- ]?\d/.test(n)).slice(0, 1));
+    const name = shields.join(" / ") || run.names?.[0] || SKI.t("tollRoad");
     if (road) {
       // split the stretch's km over its points, for roads priced by zone
       const per = run.km / run.pts.length;
       const eur = run.pts.reduce((sum, [la]) => sum + per * (road.zones ? road.zones.find(z => z.minLat == null || la >= z.minLat).perKm : road.perKm), 0);
-      items.push({ name, eur, km: run.km, how: "road" });
+      items.push({ name, shields, eur, km: run.km, how: "road" });
     } else {
       const rate = T.average[country] ?? T.average.ES;
-      if (rate) items.push({ name, eur: run.km * rate, km: run.km, how: "average" });
+      if (rate) items.push({ name, shields, eur: run.km * rate, km: run.km, how: "average" });
     }
   }
   return { eur: items.reduce((s, x) => s + x.eur, 0), items };

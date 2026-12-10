@@ -24,6 +24,9 @@ var SKI = window.SKI = window.SKI || {};
     powder: '<path d="M7 15a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 8.5a3.5 3.5 0 0 1 .5 6.5"/><path d="M9 19h.01M12 21h.01M15 19h.01M12 17h.01"/>',
     bed: '<path d="M3 19V6M3 15h18v4M21 15v-2.5A3.5 3.5 0 0 0 17.5 9H11v6"/><circle cx="7" cy="11.5" r="2"/>',
     list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+    tunnel: '<path d="M3 20V11a9 9 0 0 1 18 0v9M3 20h18"/><path d="M7.5 20v-8a4.5 4.5 0 0 1 9 0v8"/>',
+    booth: '<path d="M4 20V7h6v13M3 20h8M5.5 10h3"/><path d="M10 12h11" stroke-width="2.4"/><path d="M13 12v.01M16.5 12v.01M20 12v.01"/>',
+    road: '<path d="M8.5 3 5 21M15.5 3 19 21M12 4v2.5M12 10.5v3M12 17.5V20"/>',
     walk: '<circle cx="13" cy="4.5" r="1.8"/><path d="m9 21 2.5-6.5L14 17v4M8 12l2.5-4.5 3.5 1 2.5 3.5M11.5 14.5 10.5 9"/>',
     people: '<circle cx="7" cy="8" r="2.5"/><circle cx="17" cy="8" r="2.5"/><circle cx="12" cy="7" r="2.5"/><path d="M3 19v-1a4 4 0 0 1 4-4M21 19v-1a4 4 0 0 0-4-4M7 19v-1.5a5 5 0 0 1 10 0V19"/>',
   };
@@ -522,6 +525,37 @@ var SKI = window.SKI = window.SKI || {};
       pills.push(`<span class="badge b-powder" data-tip="${esc(t("powderSoonTip", { cm: Math.round(x.next7) }))}">${icon("powder")}${esc(t("powderSoon", { cm: Math.round(x.next7) }))}</span>`);
     return pills.join("");
   }
+  // ---------- road signs ----------
+  // A road number drawn as its sign, colours read from the sign files on Wikimedia Commons: in Spain every
+  // motorway is white on blue, whoever owns it (AP-68, A-2, and the motorway stretches of Catalonia's C-16 and
+  // C-32), while national roads and the ordinary stretches of Catalan C- roads are white on red. France's A and
+  // N roads are white on red, Andorra's CG roads too. French numbers have a space (A 64), Spanish a hyphen.
+  // Toll stretches are motorway unless the data says otherwise (the Cadí and Envalira tunnels aren't).
+  function roadShield(ref, motorway = true) {
+    const cls = /^E ?\d/.test(ref) ? "sh-e"
+      : /^CG-/.test(ref) ? "sh-ad"
+      : /^(AP|A|R)-\d/.test(ref) ? "sh-es-a"
+      : /^N-/.test(ref) ? "sh-es-n"
+      : /^C-\d/.test(ref) ? (motorway ? "sh-es-a" : "sh-es-n")
+      : /^[AN] \d/.test(ref) ? "sh-fr"
+      : "sh-x";
+    return `<span class="shield ${cls}">${esc(ref)}</span>`;
+  }
+  function tollItem(it) {
+    const price = `<span class="toll-price">${eur2(it.eur)}</span>`;
+    if (it.how === "barrier") {
+      const note = it.note ? `<span class="toll-detail">${esc(it.note)}</span>` : "";
+      return `<li class="toll-item toll-${it.kind}">
+        <span class="toll-ico">${icon(it.kind === "tunnel" ? "tunnel" : "booth")}</span>
+        <span class="toll-what"><span class="toll-name">${roadShield(it.road, it.motorway)}<b>${esc(it.name)}</b></span>${note}</span>${price}</li>`;
+    }
+    const signs = it.shields?.length ? it.shields.map(roadShield).join("") : `<b>${esc(it.name)}</b>`;
+    const detail = it.how === "average" ? t("tollAvg", { km: Math.round(it.km) }) : t("tollKm", { km: Math.round(it.km) });
+    return `<li class="toll-item toll-road">
+      <span class="toll-ico">${icon("road")}</span>
+      <span class="toll-what"><span class="toll-name">${signs}</span><span class="toll-detail${it.how === "average" ? " is-est" : ""}">${esc(detail)}</span></span>${price}</li>`;
+  }
+
   // how far a stay is from the lifts: a short line with a car icon, or why we can't say yet
   function commuteText(o) {
     if (!o.town) return t("commuteNoTown");
@@ -716,18 +750,20 @@ var SKI = window.SKI = window.SKI || {};
     const carRows = x.cars.map(c => `<tr><td>${carDot(c.car)}${esc(c.label)}</td><td>${esc(c.ready ? c.pickupOrder.join(t("then")) : "–")}</td>
       <td class="num">${c.ready ? fmtH(c.hours) : "–"}</td><td class="num">${c.ready ? Math.round(c.km) + " km" : "–"}</td>
       <td class="num">${c.ready && c.toll ? eur(c.toll.eur) : "–"}</td><td class="num">${c.ready ? eur(c.cost) : "–"}</td></tr>`).join("");
-    // what each car pays in tolls, one way, and how we priced it
-    const tollLines = x.cars.filter(c => c.ready && c.toll?.items.length).map(c => {
+    // what each car pays in tolls, one way: road signs, tunnels and barriers, each with its price
+    const tollCars = x.cars.filter(c => c.ready && c.toll?.items.length).map(c => {
       const merged = [];
       c.toll.items.forEach(it => {
         const m = merged.find(y => y.name === it.name && y.how === it.how);
         if (m) { m.eur += it.eur; m.km = (m.km || 0) + (it.km || 0); } else merged.push({ ...it });
       });
-      const list = merged.map(it => `${esc(it.name)} ${eur2(it.eur)}${it.how === "average" ? ` <span class="hint">(${esc(t("tollAvg", { km: Math.round(it.km) }))})</span>` : it.how === "road" ? ` <span class="hint">(${Math.round(it.km)} km)</span>` : ""}${it.note ? ` <span class="hint">${esc(it.note)}</span>` : ""}`).join("; ");
-      return `<li>${carDot(c.car)}<b>${esc(c.label)}</b>: ${list}</li>`;
+      const oneWay = merged.reduce((sum, it) => sum + it.eur, 0);
+      return `<div class="toll-car">
+        <div class="toll-car-head">${carDot(c.car)}<b>${esc(c.label)}</b><span class="toll-sum">${esc(t("tollEachWay", { e: eur2(oneWay) }))}</span></div>
+        <ul class="toll-items">${merged.map(tollItem).join("")}</ul></div>`;
     }).join("");
     const tollsBlock = !x.routesReady ? "" : x.cost.tollsReady
-      ? (tollLines ? `<h3>${t("tollsOneWay")}</h3><ul class="toll-list">${tollLines}</ul>` : `<p class="source">${t("noTollsOnRoute")}</p>`)
+      ? (tollCars ? `<h3 class="with-ico">${icon("booth")}${t("tollsOneWay")}</h3><div class="toll-list">${tollCars}</div>` : `<p class="source">${t("noTollsOnRoute")}</p>`)
       : `<p class="source">${t("tollsLoading")}</p>`;
     const personRows = x.drives.map(d => `<tr><td>${esc(d.name)}${d.driver ? t("driving") : ""}</td><td>${d.carRef ? carDot(d.carRef) : ""}${esc(d.car)}</td>
       <td class="num">${d.hours != null ? fmtH(d.hours) : "–"}</td><td class="num">${d.share != null ? eur(d.share) : "–"}</td></tr>`).join("");

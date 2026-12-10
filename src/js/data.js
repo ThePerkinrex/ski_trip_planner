@@ -529,7 +529,9 @@ SKI.GUIDE = [
 
 // Tolls for a car, researched 10 December 2026. Which roads a route uses, and which of them are tolled, comes
 // from OpenStreetMap via Valhalla (js/services.js). Prices are here, in three layers:
-//   barriers: a fixed price each time a tolled stretch passes within r km of the point. Catalonia's
+//   barriers: a fixed price each time a tolled stretch passes within r km of the point. road, kind
+//     (tunnel | barrier) and motorway are for display: a Catalan C- road's sign is blue on its motorway
+//     stretches and red elsewhere (the C-16 is motorway Barcelona–Berga, ordinary road from Berga to the Cadí). Catalonia's
 //     Generalitat roads and the tunnels charge like this, not per km.
 //   roads: € per km on a road, by road number. zones split a road by latitude (first match wins). A
 //     European number (E 15) only matches a stretch with no national number, in the given country.
@@ -537,20 +539,20 @@ SKI.GUIDE = [
 // Each one-way trip pays each barrier once; there and back pays twice.
 SKI.TOLLS = {
   barriers: [
-    { id: "vallvidrera", name: "Túnels de Vallvidrera (C-16)", lat: 41.43, lon: 2.095, r: 2.5, eur: 4.70,
+    { id: "vallvidrera", name: "Túnels de Vallvidrera", road: "C-16", kind: "tunnel", motorway: true, lat: 41.43, lon: 2.095, r: 2.5, eur: 4.70,
       note: "5,28 € on weekday rush hours.", src: "https://territori.gencat.cat/ca/03_infraestructures_i_mobilitat/carreteres/peatges-tarifes-descomptes/tarifes-peatges/" },
-    { id: "lesfonts", name: "C-16 Les Fonts (Sant Cugat–Terrassa)", lat: 41.525, lon: 2.03, r: 1.5, eur: 3.19,
+    { id: "lesfonts", name: "Peatge de Les Fonts", road: "C-16", kind: "barrier", motorway: true, lat: 41.525, lon: 2.03, r: 1.5, eur: 3.19,
       note: "1,43 € on weekdays with a Via-T tag.", src: "https://www.autema.com/es/tarifas-y-descuentos/tarifas/" },
-    { id: "autema", name: "C-16 Autema (Terrassa–Manresa)", lat: 41.665, lon: 1.865, r: 3, eur: 9.76,
+    { id: "autema", name: "Autema, Terrassa–Manresa", road: "C-16", kind: "barrier", motorway: true, lat: 41.665, lon: 1.865, r: 3, eur: 9.76,
       note: "5,81 € on weekdays with a Via-T tag.", src: "https://www.autema.com/es/tarifas-y-descuentos/tarifas/" },
-    { id: "cadi", name: "Túnel del Cadí (C-16)", lat: 42.3, lon: 1.835, r: 3, eur: 14.56,
+    { id: "cadi", name: "Túnel del Cadí", road: "C-16", kind: "tunnel", motorway: false, lat: 42.3, lon: 1.835, r: 3, eur: 14.56,
       note: "Free for some residents of the Cerdanya, Berguedà and Alt Urgell.", src: "https://territori.gencat.cat/ca/03_infraestructures_i_mobilitat/carreteres/peatges-tarifes-descomptes/tarifes-peatges/" },
-    { id: "vallcarca", name: "C-32 Vallcarca (Garraf)", lat: 41.245, lon: 1.86, r: 2.5, eur: 8.42, src: "https://territori.gencat.cat/ca/03_infraestructures_i_mobilitat/carreteres/peatges-tarifes-descomptes/tarifes-peatges/" },
-    { id: "cubelles", name: "C-32 Cubelles", lat: 41.21, lon: 1.68, r: 2, eur: 5.03, src: "https://territori.gencat.cat/ca/03_infraestructures_i_mobilitat/carreteres/peatges-tarifes-descomptes/tarifes-peatges/" },
-    { id: "calafell", name: "C-32 Calafell", lat: 41.2, lon: 1.58, r: 2, eur: 0.79, src: "https://territori.gencat.cat/ca/03_infraestructures_i_mobilitat/carreteres/peatges-tarifes-descomptes/tarifes-peatges/" },
-    { id: "envalira", name: "Túnel d'Envalira (CG-2)", lat: 42.549, lon: 1.715, r: 2, eur: 8.10,
+    { id: "vallcarca", name: "Peatge de Vallcarca (Garraf)", road: "C-32", kind: "barrier", motorway: true, lat: 41.245, lon: 1.86, r: 2.5, eur: 8.42, src: "https://territori.gencat.cat/ca/03_infraestructures_i_mobilitat/carreteres/peatges-tarifes-descomptes/tarifes-peatges/" },
+    { id: "cubelles", name: "Peatge de Cubelles", road: "C-32", kind: "barrier", motorway: true, lat: 41.21, lon: 1.68, r: 2, eur: 5.03, src: "https://territori.gencat.cat/ca/03_infraestructures_i_mobilitat/carreteres/peatges-tarifes-descomptes/tarifes-peatges/" },
+    { id: "calafell", name: "Peatge de Calafell", road: "C-32", kind: "barrier", motorway: true, lat: 41.2, lon: 1.58, r: 2, eur: 0.79, src: "https://territori.gencat.cat/ca/03_infraestructures_i_mobilitat/carreteres/peatges-tarifes-descomptes/tarifes-peatges/" },
+    { id: "envalira", name: "Túnel d'Envalira", road: "CG-2", kind: "tunnel", motorway: false, lat: 42.549, lon: 1.715, r: 2, eur: 8.10,
       note: "8,40 € from 1 January 2027. Free when the pass road is closed.", src: "https://www.altaveu.com/actualitat/infraestructures/peatge-tunel-envalira-encareix-prop-25-2026_72010_102.html" },
-    { id: "puymorens", name: "Tunnel du Puymorens (N 20)", lat: 42.565, lon: 1.81, r: 3, eur: 7.80, src: "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000053417660" },
+    { id: "puymorens", name: "Tunnel du Puymorens", road: "N 20", kind: "tunnel", motorway: false, lat: 42.565, lon: 1.81, r: 3, eur: 7.80, src: "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000053417660" },
   ],
   roads: [
     // State section free since 11 Nov 2026; Álava 6 cents a km; Bizkaia 20% below the 2026 table (Bilbao–Altube 6,85 €, about 37 km)
@@ -563,7 +565,7 @@ SKI.TOLLS = {
     { ref: "A 9", perKm: 0.115, src: "https://public-content.vinci-autoroutes.com/PDF/Tarifs-peage-asf/C1-TARIFS-WEB-2026-maille_maj062026.pdf" },
     { ref: "A 7", perKm: 0.115, src: "https://public-content.vinci-autoroutes.com/PDF/Tarifs-peage-asf/C1-TARIFS-WEB-2026-maille_maj062026.pdf" },
     // OpenStreetMap sometimes names the A9/A7 only by its European number; in Spain the E 15 (AP-7) is free
-    { ref: "E 15", country: "FR", label: "A 9 / A 7 (E 15)", perKm: 0.115, src: "https://public-content.vinci-autoroutes.com/PDF/Tarifs-peage-asf/C1-TARIFS-WEB-2026-maille_maj062026.pdf" },
+    { ref: "E 15", country: "FR", shields: ["A 9", "A 7"], perKm: 0.115, src: "https://public-content.vinci-autoroutes.com/PDF/Tarifs-peage-asf/C1-TARIFS-WEB-2026-maille_maj062026.pdf" },
     // AREA class 1 grid, 1 Feb 2026: St-Quentin-Fallavier–Chambéry 13,40 € / 88 km; Aiton–Ste-Hélène 2,00 € / 17 km;
     // Crolles–Chignin 6,70 € / 51 km; Voreppe–St-Quentin-Fallavier 13,70 € / 100 km; Chatuzange–Voreppe 11,30 € / 79 km
     { ref: "A 43", perKm: 0.152, src: "https://voyage.aprr.fr/sites/default/files/2026-01/TARIFS_INTERNES_AREA.pdf" },

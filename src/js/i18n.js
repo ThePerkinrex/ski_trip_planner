@@ -357,6 +357,8 @@ var SKI = window.SKI = window.SKI || {};
     hTolls: ["Tolls, return", "Peajes, ida y vuelta", "Peatges, anada i tornada"],
     tollsOneWay: ["Tolls each way", "Peajes por trayecto", "Peatges per trajecte"],
     tollAvg: ["{km} km at the country's average toll rate", "{km} km a la tarifa media del país", "{km} km a la tarifa mitjana del país"],
+    tollKm: ["{km} km of motorway", "{km} km de autopista", "{km} km d'autopista"],
+    tollEachWay: ["{e} each way", "{e} por trayecto", "{e} per trajecte"],
     tollRoad: ["Toll road", "Autopista de peaje", "Autopista de peatge"],
     noTollsOnRoute: ["No tolls on these routes.", "Estas rutas no tienen peajes.", "Aquestes rutes no tenen peatges."],
     tollsLoading: ["Checking these routes for tolls…", "Buscando peajes en estas rutas…", "Buscant peatges en aquestes rutes…"],

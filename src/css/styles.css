@@ -370,8 +370,36 @@ button, input { font: inherit; color: inherit; }
 .tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
 .tbl tfoot td { font-weight: 600; border-bottom: 0; }
 .source { font-size: 0.78rem; color: var(--ink-soft); margin: 0.35rem 0 0; }
-.toll-list { margin: 0.25rem 0 0; padding-left: 1.1rem; font-size: 0.85rem; }
-.toll-list li { margin: 0.2rem 0; }
+.toll-list { display: grid; gap: 0.7rem; margin: 0.4rem 0 0.8rem; }
+.toll-car { border: 1px solid var(--rule); border-radius: 10px; padding: 0.55rem 0.7rem 0.4rem; }
+.toll-car-head { display: flex; align-items: center; gap: 0.4rem; font-size: 0.92rem; margin-bottom: 0.3rem; }
+.toll-sum { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; }
+.toll-items { list-style: none; margin: 0; padding: 0; }
+.toll-item { display: grid; grid-template-columns: 1.6rem 1fr auto; align-items: center; gap: 0.55rem; padding: 0.4rem 0;
+  border-top: 1px dashed var(--rule); }
+.toll-item:first-child { border-top: 0; }
+.toll-ico { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%;
+  background: color-mix(in srgb, currentColor 10%, transparent); color: var(--ink-soft); }
+.toll-ico .ico { width: 1rem; height: 1rem; }
+.toll-tunnel .toll-ico { color: #b07a2a; }
+.toll-barrier .toll-ico { color: #c0392b; }
+.toll-what { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.toll-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; font-size: 0.9rem; }
+.toll-detail { font-size: 0.78rem; color: var(--ink-soft); }
+.toll-detail.is-est { font-style: italic; }
+.toll-price { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 0.9rem; padding: 0.1rem 0.45rem; border-radius: 6px;
+  background: color-mix(in srgb, currentColor 8%, transparent); }
+
+/* road number signs, colours from the sign files on Wikimedia Commons */
+.shield { display: inline-block; font: 700 0.74rem/1 system-ui, "Segoe UI", Arial, sans-serif; letter-spacing: 0.02em;
+  padding: 0.22rem 0.42rem 0.2rem; border-radius: 3px; white-space: nowrap; color: #fff;
+  box-shadow: 0 0 0 1.5px #fff inset, 0 1px 1px rgba(0,0,0,.25); }
+.sh-es-a { background: #00317f; }  /* Spain: any motorway (AP-, A-, motorway stretches of C- roads) */
+.sh-es-n { background: #b31d17; }  /* Spain: national roads, ordinary stretches of Catalan C- roads */
+.sh-fr { background: #d40000; }    /* France: autoroutes and routes nationales */
+.sh-ad { background: #bf0411; }    /* Andorra: carreteres generals */
+.sh-e { background: #00843d; }     /* European routes */
+.sh-x { background: #666; }
 
 /* snow strip */
 .snow-chart { width: 100%; height: auto; display: block; overflow: visible; }
