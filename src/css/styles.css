@@ -213,6 +213,15 @@ button, input { font: inherit; color: inherit; }
 }
 .btn-remove:hover:not(:disabled) { border-color: var(--red); color: var(--red); }
 .btn-remove:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-edit {
+  border: 1px solid var(--rule); background: transparent; color: var(--ink-soft); border-radius: 3px;
+  padding: 0.3rem 0.55rem; font-size: 0.82rem; cursor: pointer;
+}
+.btn-edit:hover:not(:disabled) { border-color: var(--blue); color: var(--blue); }
+.btn-edit:disabled { border-color: var(--blue); color: var(--blue); cursor: default; }
+.form-actions { display: flex; gap: 0.5rem; align-items: center; }
+.btn-ghost { background: transparent; color: var(--ink); }
+.btn-ghost:hover { background: transparent; color: var(--blue); }
 
 /* busy-days calendar */
 .busy-cal { max-width: 460px; }

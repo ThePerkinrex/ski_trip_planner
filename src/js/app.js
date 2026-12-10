@@ -27,6 +27,7 @@ var SKI = window.SKI = window.SKI || {};
     tunnel: '<path d="M3 20V11a9 9 0 0 1 18 0v9M3 20h18"/><path d="M7.5 20v-8a4.5 4.5 0 0 1 9 0v8"/>',
     booth: '<path d="M4 20V7h6v13M3 20h8M5.5 10h3"/><path d="M10 12h11" stroke-width="2.4"/><path d="M13 12v.01M16.5 12v.01M20 12v.01"/>',
     road: '<path d="M8.5 3 5 21M15.5 3 19 21M12 4v2.5M12 10.5v3M12 17.5V20"/>',
+    pin: '<path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>',
     walk: '<circle cx="13" cy="4.5" r="1.8"/><path d="m9 21 2.5-6.5L14 17v4M8 12l2.5-4.5 3.5 1 2.5 3.5M11.5 14.5 10.5 9"/>',
     people: '<circle cx="7" cy="8" r="2.5"/><circle cx="17" cy="8" r="2.5"/><circle cx="12" cy="7" r="2.5"/><path d="M3 19v-1a4 4 0 0 1 4-4M21 19v-1a4 4 0 0 0-4-4M7 19v-1.5a5 5 0 0 1 10 0V19"/>',
   };
@@ -615,10 +616,11 @@ var SKI = window.SKI = window.SKI || {};
       : `<span class="badge b-stay">${icon("bed")}${esc(t("kindStay"))}</span>`;
     return `<li class="rank-row stay-row" tabindex="0" data-id="${x.r.id}" data-offer="${o.id}" aria-current="${chosen && x.r.id === selectedId}">
       <span class="pos">${i + 1}</span>
-      <div><div class="name">${icon("bed")}<span>${esc(o.town || t(o.kind === "pack" ? "kindPack" : "kindStay"))}</span>
+      <div><div class="name">${icon("bed")}<span>${esc(o.label || o.town || t(o.kind === "pack" ? "kindPack" : "kindStay"))}</span>
+          ${o.label && o.town ? `<span class="stay-at">${icon("pin")}${esc(o.town)}</span>` : ""}
           <span class="stay-at">${logo(x.r)}${esc(x.r.name)}${flag(x.r.country)}</span></div>
         <div class="facts">${facts.map(f => `<span>${f}</span>`).join("")}</div>
-        <div class="badges">${kind}${commuteBadge(o)}${snowBadge(x)}</div>
+        <div class="badges">${kind}${fitBadge(x.cost.offers.find(p => p.o.id === o.id)?.c.fit)}${commuteBadge(o)}${snowBadge(x)}</div>
         <div class="bar" style="width:${score}%" aria-hidden="true"></div></div>
       <span class="score" aria-label="${esc(t("scoreAria", { s: score }))}">${score}</span></li>`;
   }
@@ -871,11 +873,11 @@ var SKI = window.SKI = window.SKI || {};
       ? !e.options[e.selectedIndex]?.defaultSelected : e.value !== e.defaultValue)).map(e => [e.name, e.value]);
     const a = document.activeElement;
     const focus = a && form.contains(a) && a.name ? { name: a.name, start: a.selectionStart, end: a.selectionEnd } : null;
-    return { open: form.closest("details")?.open, changed, focus };
+    return { open: form.closest("details")?.open, changed, focus, editing: form.dataset.editing };
   }
   function restoreOfferDraft(tk, draft) {
     const form = tk.querySelector(".offer-form");
-    if (!draft || !form) return;
+    if (!draft || !form || draft.editing !== form.dataset.editing) return;
     const det = form.closest("details");
     if (det && draft.open != null) det.open = draft.open;
     draft.changed.forEach(([name, v]) => { if (form[name]) form[name].value = v; });
@@ -958,44 +960,59 @@ var SKI = window.SKI = window.SKI || {};
   }
 
   // ---------- where to stay ----------
+  // how a whole place's price is shared: spare places, or too small and booked more than once
+  const fitNote = f => !f ? "" : f.tooSmall ? t("fitTooSmall", { s: f.sleeps, n: f.people, u: f.units })
+    : f.spare > 0 ? t("fitSpare", { s: f.sleeps, n: f.people }) : "";
+  const fitBadge = f => f?.tooSmall
+    ? `<span class="badge b-poor" data-tip="${esc(fitNote(f))}">${icon("users")}${esc(t("fitBadge", { s: f.sleeps, n: f.people }))}</span>` : "";
   const offerText = o => {
     const where = o.town ? t("inTown", { town: o.town }) : "";
     const price = o.basis === "whole" ? t("priceWhole", { e: eur(o.price), n: o.sleeps }) : t("pricePerson", { e: eur(o.price) });
-    return o.kind === "pack" ? t("offerPack", { where, n: o.nights, d: o.skiDays, price }) : t("offerStay", { where, n: o.nights, price });
+    const text = o.kind === "pack" ? t("offerPack", { where, n: o.nights, d: o.skiDays, price }) : t("offerStay", { where, n: o.nights, price });
+    return o.label ? `${o.label} · ${text}` : text; // the group's own name for it, to tell apart places in one town
   };
+  // the stay being edited in the form, if any (one at a time)
+  let editingOffer = null;
   function offersBlock(x) {
     const priced = x.cost.offers;
+    const ed = priced.find(p => p.o.id === editingOffer)?.o || null;
+    const v = (key, dflt = "") => esc(String(ed ? ed[key] ?? dflt : dflt));
+    const sel = (key, value) => (ed && ed[key] === value ? " selected" : "");
     const groupSize = state.friends.length;
     const nights = state.nights;
     const list = priced.length ? `<div class="offers" role="radiogroup" aria-label="${esc(t("whichStay"))}">
         ${priced.map(p => `<div class="offer">
           <label><input type="radio" name="use-${x.r.id}" value="${p.o.id}" ${x.cost.offer?.id === p.o.id ? "checked" : ""}>
-            <span><b>${esc(offerText(p.o))}</b>${p.o.note ? `<br><span class="hint">${esc(p.o.note)}</span>` : ""}<br>
+            <span><b>${esc(offerText(p.o))}</b>${p.c.fit?.tooSmall ? ` ${fitBadge(p.c.fit)}` : ""}${fitNote(p.c.fit) ? `<br><span class="hint">${esc(fitNote(p.c.fit))}</span>` : ""}${p.o.note ? `<br><span class="hint">${esc(p.o.note)}</span>` : ""}<br>
             <span class="offer-commute">${icon(p.o.where && p.o.where.km <= SKI.WALK_KM ? "walk" : "car")}${esc(commuteText(p.o))}${p.c.commute ? esc(t("commuteCost", { e: eur(p.c.commute), n: state.days })) : ""}</span><br>
             <span class="hint">${esc(t("forTrip", { days: state.days, total: eur(p.total), extra: (p.c.extraDays ? t("extraDays", { n: p.c.extraDays }) : "") + (p.c.extraNights ? t("extraNights", { n: p.c.extraNights }) : "") }))}</span></span></label>
-          <span class="offer-actions">${p.o.url ? `<a href="${esc(p.o.url)}" target="_blank" rel="noopener">${t("open")}</a>` : ""}<button type="button" class="btn-remove" data-del="${p.o.id}">${t("del")}</button></span>
+          <span class="offer-actions">${p.o.url ? `<a href="${esc(p.o.url)}" target="_blank" rel="noopener">${t("open")}</a>` : ""}<button type="button" class="btn-edit" data-edit="${p.o.id}"${p.o.id === editingOffer ? " disabled" : ""}>${t("edit")}</button><button type="button" class="btn-remove" data-del="${p.o.id}">${t("del")}</button></span>
         </div>`).join("")}
         <div class="offer"><label><input type="radio" name="use-${x.r.id}" value="none" ${!x.cost.offer ? "checked" : ""}> <span>${esc(t("useEstimate", { e: eur(x.r.lodging) }))}</span></label></div>
       </div>` : `<p class="hint">${esc(t("noPlaces", { e: eur(x.r.lodging) }))}</p>`;
     return `${list}
-      <details class="add-offer"${priced.length ? "" : " open"}><summary>${t("addPlace")}</summary>
-        <form class="offer-form" data-resort="${x.r.id}">
+      <details class="add-offer"${priced.length && !ed ? "" : " open"}><summary>${ed ? t("editPlace", { name: ed.label || ed.town || t(ed.kind === "pack" ? "kindPack" : "kindStay") }) : t("addPlace")}</summary>
+        <form class="offer-form" data-resort="${x.r.id}" data-editing="${ed ? ed.id : ""}">
           <div class="field-row">
-            <label class="field">${t("whatIs")}<select name="kind"><option value="stay">${t("accOnly")}</option><option value="pack">${t("accPass")}</option></select></label>
-            <label class="field">${t("town")}<input name="town" placeholder="${esc(t("townEg"))}"></label>
+            <label class="field">${t("whatIs")}<select name="kind"><option value="stay">${t("accOnly")}</option><option value="pack"${sel("kind", "pack")}>${t("accPass")}</option></select></label>
+            <label class="field">${t("town")}<input name="town" value="${v("town")}" placeholder="${esc(t("townEg"))}"></label>
+          </div>
+          <label class="field">${t("stayName")}<input name="label" maxlength="60" value="${v("label")}" placeholder="${esc(t("stayNameEg"))}"></label>
+          <div class="field-row">
+            <label class="field">${t("priceEur")}<input name="price" type="number" min="0" step="1" value="${v("price")}" required></label>
+            <label class="field">${t("priceFor")}<select name="basis"><option value="whole">${t("wholePlace")}</option><option value="person"${sel("basis", "person")}>${t("onePerson")}</option></select></label>
           </div>
           <div class="field-row">
-            <label class="field">${t("priceEur")}<input name="price" type="number" min="0" step="1" required></label>
-            <label class="field">${t("priceFor")}<select name="basis"><option value="whole">${t("wholePlace")}</option><option value="person">${t("onePerson")}</option></select></label>
+            <label class="field" data-show="whole">${t("sleeps")}<input name="sleeps" type="number" min="1" max="30" value="${v("sleeps", groupSize)}"></label>
+            <label class="field">${t("nights")}<input name="nights" type="number" min="0" max="30" value="${v("nights", nights)}"></label>
           </div>
-          <div class="field-row">
-            <label class="field" data-show="whole">${t("sleeps")}<input name="sleeps" type="number" min="1" max="30" value="${groupSize}"></label>
-            <label class="field">${t("nights")}<input name="nights" type="number" min="0" max="30" value="${nights}"></label>
+          <label class="field" data-show="pack" hidden>${t("passDays")}<input name="skiDays" type="number" min="0" max="30" value="${v("skiDays", state.days)}"></label>
+          <label class="field">${t("linkOpt")}<input name="url" type="url" value="${v("url")}" placeholder="https://"></label>
+          <label class="field">${t("noteOpt")}<input name="note" value="${v("note")}" placeholder="${esc(t("noteEg"))}"></label>
+          <div class="form-actions">
+            <button class="btn" type="submit">${esc(ed ? t("saveChanges") : t("addTo", { name: x.r.name }))}</button>
+            ${ed ? `<button class="btn btn-ghost" type="button" data-cancel-edit>${t("cancel")}</button>` : ""}
           </div>
-          <label class="field" data-show="pack" hidden>${t("passDays")}<input name="skiDays" type="number" min="0" max="30" value="${state.days}"></label>
-          <label class="field">${t("linkOpt")}<input name="url" type="url" placeholder="https://"></label>
-          <label class="field">${t("noteOpt")}<input name="note" placeholder="${esc(t("noteEg"))}"></label>
-          <button class="btn" type="submit">${esc(t("addTo", { name: x.r.name }))}</button>
         </form>
       </details>`;
   }
@@ -1009,8 +1026,15 @@ var SKI = window.SKI = window.SKI || {};
       if (state.useOffer[x.r.id] === b.dataset.del) delete state.useOffer[x.r.id];
       save(); render();
     }));
+    tk.querySelectorAll("[data-edit]").forEach(b => b.addEventListener("click", () => {
+      editingOffer = b.dataset.edit; render();
+      const f = $("#ticket .offer-form");
+      f?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      f?.price.focus({ preventScroll: true });
+    }));
     const form = tk.querySelector(".offer-form");
     if (!form) return;
+    form.querySelector("[data-cancel-edit]")?.addEventListener("click", () => { editingOffer = null; render(); });
     const sync = () => {
       form.querySelector('[data-show="whole"]').hidden = form.basis.value !== "whole";
       form.querySelector('[data-show="pack"]').hidden = form.kind.value !== "pack";
@@ -1020,12 +1044,22 @@ var SKI = window.SKI = window.SKI || {};
       e.preventDefault();
       const num = n => Number(form[n].value);
       const o = {
-        id: uid(), resortId: x.r.id, kind: form.kind.value, town: form.town.value.trim(),
+        id: uid(), resortId: x.r.id, kind: form.kind.value, town: form.town.value.trim(), label: form.label.value.trim(),
         price: num("price"), basis: form.basis.value, sleeps: Math.max(1, num("sleeps") || state.friends.length),
         nights: num("nights"), skiDays: form.kind.value === "pack" ? num("skiDays") : 0,
         url: /^https?:\/\//.test(form.url.value.trim()) ? form.url.value.trim() : "", note: form.note.value.trim(),
       };
       if (!(o.price > 0)) { form.price.focus(); return; }
+      const old = state.offers.find(y => y.id === form.dataset.editing);
+      if (old) {
+        // keep its id (it may be the chosen stay) and where it is, unless the town changed
+        const where = old.town === o.town ? old.where : undefined;
+        Object.assign(old, o, { id: old.id, where });
+        if (where === undefined) delete old.where;
+        editingOffer = null; save(); render();
+        if (old.town && old.where === undefined) locateStays();
+        return;
+      }
       form.reset(); // added: start the next one empty, so the redraw doesn't bring these values back
       state.offers.push(o); state.useOffer[x.r.id] = o.id; save(); render();
       if (o.town) locateStays();
@@ -1055,12 +1089,12 @@ var SKI = window.SKI = window.SKI || {};
     if (L.oldSeason) liftLine += t("liftOldSeason", { from: L.oldSeason, to: L.tripSeason });
     const lines = [];
     if (c.offer?.kind === "pack") {
-      lines.push([offerText(c.offer), c.pack]);
+      lines.push([offerText(c.offer) + (fitNote(c.fit) ? ". " + fitNote(c.fit) : ""), c.pack]);
       if (c.extraDays) lines.push([t("moreDays", { n: c.extraDays, p: passLabel }), c.lift]);
       if (c.extraNights) lines.push([t("moreNights", { n: c.extraNights, e: eur(r.lodging) }), c.lodging]);
     } else {
       lines.push([liftLine, c.lift]);
-      lines.push([c.offer ? t("lodgingOffer", { o: offerText(c.offer), e: eur(c.perNight) }) : t("lodgingEst", { n: nights, e: eur(r.lodging) }), c.lodging]);
+      lines.push([c.offer ? t("lodgingOffer", { o: offerText(c.offer), e: eur(c.perNight) }) + (fitNote(c.fit) ? ". " + fitNote(c.fit) : "") : t("lodgingEst", { n: nights, e: eur(r.lodging) }), c.lodging]);
     }
     if (c.commute) lines.push([t("commuteLine", { n: state.days, km: c.offer.where.km < 10 ? c.offer.where.km.toFixed(1) : Math.round(c.offer.where.km) }), c.commute]);
     lines.push([t("carAvg"), x.routesReady ? c.travel - c.tolls : null]);

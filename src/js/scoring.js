@@ -268,14 +268,22 @@ SKI.commuteCost = function (o, carRates, people, days) {
   return (carRates.reduce((s, rate) => s + 2 * o.where.km * rate * days, 0)) / Math.max(1, people);
 };
 SKI.offerCost = function (o, r, lift, nights, days, groupSize) {
-  const perPerson = o.basis === "whole" ? o.price / (o.sleeps || groupSize) : o.price;
+  // A whole place is paid in full by whoever goes, however many places it has. If it sleeps fewer than
+  // the group, the group books as many of them as it needs (two flats in one building, say) and says so.
+  let perPerson = o.price, fit = null;
+  if (o.basis === "whole") {
+    const people = Math.max(1, groupSize), sleeps = Math.max(1, o.sleeps || people);
+    const units = Math.ceil(people / sleeps);
+    perPerson = (o.price * units) / people;
+    fit = { sleeps, people, units, tooSmall: units > 1, spare: sleeps * units - people };
+  }
   if (o.kind === "pack") {
     const extraDays = Math.max(0, days - (o.skiDays || 0));
     const extraNights = Math.max(0, nights - (o.nights || 0));
-    return { pack: perPerson, lift: extraDays * lift.avg, lodging: extraNights * r.lodging, extraDays, extraNights, lodgingEstimated: extraNights > 0 };
+    return { pack: perPerson, lift: extraDays * lift.avg, lodging: extraNights * r.lodging, extraDays, extraNights, lodgingEstimated: extraNights > 0, fit };
   }
   const perNight = perPerson / Math.max(1, o.nights || 1);
-  return { pack: 0, lift: lift.total, lodging: perNight * nights, perNight, extraDays: 0, extraNights: 0, lodgingEstimated: false };
+  return { pack: 0, lift: lift.total, lodging: perNight * nights, perNight, extraDays: 0, extraNights: 0, lodgingEstimated: false, fit };
 };
 /** Lift + lodging (or pack) per person, using the chosen offer if the group added one. */
 SKI.stayCost = function (state, r, lift, nights, groupSize, commute = () => 0) {
