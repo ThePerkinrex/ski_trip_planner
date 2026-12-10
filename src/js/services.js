@@ -178,6 +178,28 @@ SKI.searchPlace = async function (q) {
   }));
 };
 
+/**
+ * Where a stay the group found is, and the drive from it to the resort's lifts.
+ * The town is searched near the resort first (it's usually in the valley below), then anywhere; only towns
+ * and villages count, so "Jaca" can't match a stream called "Rec de la Gran Jaça".
+ * Returns { name, lat, lon, km, hours }, or null when the town can't be found or routed.
+ */
+SKI.locateStay = async function (town, r) {
+  const lat = r.routeLat ?? r.lat, lon = r.routeLon ?? r.lon;
+  const near = `&viewbox=${lon - 0.6},${lat + 0.45},${lon + 0.6},${lat - 0.45}&bounded=1`;
+  const search = async extra => fetchJson(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=es,ad,fr&featureType=settlement${extra}&q=${encodeURIComponent(town)}`, 1);
+  let hit = (await search(near))[0];
+  if (!hit) { await new Promise(res => setTimeout(res, 1100)); hit = (await search(""))[0]; }
+  if (!hit) return null;
+  const from = { lat: Number(hit.lat), lon: Number(hit.lon) };
+  const route = await fetchJson(`https://router.project-osrm.org/route/v1/driving/${coord(from)};${coord({ lat, lon })}?overview=false`, 2);
+  if (route.code !== "Ok" || !route.routes?.length) return null;
+  return {
+    name: hit.display_name.split(",")[0].trim(), ...from,
+    km: Math.round(route.routes[0].distance / 100) / 10, hours: route.routes[0].duration / 3600,
+  };
+};
+
 const midElevation = r => Math.round((r.base + r.top) / 2);
 
 /**

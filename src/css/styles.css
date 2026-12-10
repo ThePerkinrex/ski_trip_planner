@@ -496,6 +496,12 @@ button, input { font: inherit; color: inherit; }
 .rank-row .badges { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 /* "we found a stay here": outlined and neutral, apart from the snow colours */
 .b-stay { background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink-soft); }
+.stay-row .name { flex-wrap: wrap; }
+.stay-row .name > .ico { width: 1rem; height: 1rem; color: var(--ink-soft); }
+.stay-at { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 400; color: var(--ink-soft); font-size: 0.9rem; }
+.stay-at::before { content: "·"; margin-right: 0.1rem; }
+.stay-at .logo { width: 16px; height: 16px; }
+.offer-commute { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.84rem; color: var(--ink-soft); }
 h3.with-ico { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
 h3.with-ico > .ico { width: 1.1rem; height: 1.1rem; }
 /* ranking filter: a two-way switch beside the heading */

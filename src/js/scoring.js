@@ -160,6 +160,14 @@ SKI.liftCost = function (r, dates, fallback) {
 
 // ---- where to stay ----
 /** Per-person cost of an offer the group found, for this trip. */
+// A stay this close to the lifts counts as walking distance: no daily drive.
+SKI.WALK_KM = 1.5;
+/** Daily drives from a stay to the lifts and back, per person: every car, every ski day. null = not located yet. */
+SKI.commuteCost = function (o, carRates, people, days) {
+  if (!o.where) return null;
+  if (o.where.km <= SKI.WALK_KM) return 0;
+  return (carRates.reduce((s, rate) => s + 2 * o.where.km * rate * days, 0)) / Math.max(1, people);
+};
 SKI.offerCost = function (o, r, lift, nights, days, groupSize) {
   const perPerson = o.basis === "whole" ? o.price / (o.sleeps || groupSize) : o.price;
   if (o.kind === "pack") {
@@ -171,18 +179,22 @@ SKI.offerCost = function (o, r, lift, nights, days, groupSize) {
   return { pack: 0, lift: lift.total, lodging: perNight * nights, perNight, extraDays: 0, extraNights: 0, lodgingEstimated: false };
 };
 /** Lift + lodging (or pack) per person, using the chosen offer if the group added one. */
-SKI.stayCost = function (state, r, lift, nights, groupSize) {
+SKI.stayCost = function (state, r, lift, nights, groupSize, commute = () => 0) {
   const offers = (state.offers || []).filter(o => o.resortId === r.id);
   const choice = state.useOffer?.[r.id];
-  const priced = offers.map(o => ({ o, c: SKI.offerCost(o, r, lift, nights, state.days, groupSize) }));
-  priced.forEach(p => { p.total = p.c.pack + p.c.lift + p.c.lodging; });
+  const priced = offers.map(o => {
+    const c = SKI.offerCost(o, r, lift, nights, state.days, groupSize);
+    c.commute = commute(o) ?? 0;
+    return { o, c };
+  });
+  priced.forEach(p => { p.total = p.c.pack + p.c.lift + p.c.lodging + p.c.commute; });
   let used = null;
   if (choice !== "none" && priced.length) {
     used = priced.find(p => p.o.id === choice) || priced.reduce((a, b) => (b.total < a.total ? b : a));
   }
   const base = { liftEstimated: r.pass == null, liftInfo: lift, dayPass: lift.avg, offers: priced, offer: used?.o || null };
   if (used) return { ...base, ...used.c, lodgingEstimated: used.c.lodgingEstimated };
-  return { ...base, pack: 0, lift: lift.total, lodging: r.lodging * nights, lodgingEstimated: true };
+  return { ...base, pack: 0, lift: lift.total, lodging: r.lodging * nights, commute: 0, lodgingEstimated: true };
 };
 
 // ---- tolls ----
@@ -284,6 +296,24 @@ function carRoute(car, members, drive, legs, resortId, tolls) {
   return { driver, members: located, ready: true, hours: best.hours, km: best.km, rate, fuel, toll, cost, perPerson: cost / located.length, onboard, pickupOrder, hops };
 }
 
+function scoreOf(w, parts) {
+  const wsum = Object.values(w).reduce((a, b) => a + b, 0) || 1;
+  return Math.round((100 * Object.keys(w).reduce((s, k) => s + w[k] * (parts[k] ?? 0), 0)) / wsum);
+}
+/**
+ * Every stay the group found, ranked like the resorts: its resort's score, with the cost part
+ * worked out from this stay's own costs (lodging or pack, lift, daily drive, travel) on the same scale.
+ */
+SKI.rankStays = function (state, rows) {
+  const { lo, hi } = rows.meta.costRange;
+  const out = rows.flatMap(x => x.cost.offers.map(p => {
+    const total = p.total + x.cost.travel;
+    const costPart = hi > lo ? 1 - clamp01((total - lo) / (hi - lo)) : 1;
+    return { o: p.o, x, c: p.c, total, score: scoreOf(state.weights, { ...x.parts, cost: costPart }) };
+  }));
+  return out.sort((a, b) => (a.x.tooFar - b.x.tooFar) || (b.score - a.score) || (a.total - b.total));
+};
+
 /**
  * Evaluate every resort for the current state.
  * data: { drive, legs, forecast, history }, any of which may be null while loading.
@@ -324,10 +354,15 @@ SKI.evaluate = function (state, data) {
     const tollsReady = routesReady && cars.every(c => c.toll);
     // Unpublished prices: compare using the median of the same country's known prices, and say so.
     const lift = SKI.liftCost(r, dates, fallbackPass(r));
-    const cost = SKI.stayCost(state, r, lift, nights, located.length || state.friends.length);
+    // each car drives from the stay to the lifts and back every ski day
+    const going = cars.filter(c => c.ready);
+    const carRates = (going.length ? going.map(c => c.rate) : state.cars.map(SKI.carRate));
+    const people = located.length || state.friends.length;
+    const commute = o => SKI.commuteCost(o, carRates, people, state.days);
+    const cost = SKI.stayCost(state, r, lift, nights, people, commute);
     cost.travel = travel;
     cost.tolls = tollsTravel; cost.tollsReady = tollsReady;
-    cost.total = cost.lift + cost.lodging + cost.pack + cost.travel;
+    cost.total = cost.lift + cost.lodging + cost.pack + cost.commute + cost.travel;
 
     // ---- snow certainty: how often these dates had good snow in past winters ----
     const past = SKI.pastWinters(history, r.id, state.start, state.days);
@@ -389,12 +424,8 @@ SKI.evaluate = function (state, data) {
   const lo = Math.min(...costs), hi = Math.max(...costs);
   rows.forEach(x => { x.parts.cost = hi > lo ? 1 - clamp01((x.cost.total - lo) / (hi - lo)) : 1; });
 
-  const w = state.weights;
-  const wsum = Object.values(w).reduce((a, b) => a + b, 0) || 1;
-  rows.forEach(x => {
-    x.score = Math.round((100 * Object.keys(w).reduce((s, k) => s + w[k] * (x.parts[k] ?? 0), 0)) / wsum);
-  });
+  rows.forEach(x => { x.score = scoreOf(state.weights, x.parts); });
   rows.sort((a, b) => (a.tooFar - b.tooFar) || (b.score - a.score));
-  rows.meta = { forecastEnd, beyondForecast: state.start > forecastEnd, forecastFrom: addDays(state.start, -(SKI.FORECAST_DAYS - 1)) };
+  rows.meta = { costRange: { lo, hi }, forecastEnd, beyondForecast: state.start > forecastEnd, forecastFrom: addDays(state.start, -(SKI.FORECAST_DAYS - 1)) };
   return rows;
 };

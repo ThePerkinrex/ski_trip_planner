@@ -24,6 +24,7 @@ var SKI = window.SKI = window.SKI || {};
     powder: '<path d="M7 15a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 8.5a3.5 3.5 0 0 1 .5 6.5"/><path d="M9 19h.01M12 21h.01M15 19h.01M12 17h.01"/>',
     bed: '<path d="M3 19V6M3 15h18v4M21 15v-2.5A3.5 3.5 0 0 0 17.5 9H11v6"/><circle cx="7" cy="11.5" r="2"/>',
     list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+    walk: '<circle cx="13" cy="4.5" r="1.8"/><path d="m9 21 2.5-6.5L14 17v4M8 12l2.5-4.5 3.5 1 2.5 3.5M11.5 14.5 10.5 9"/>',
     people: '<circle cx="7" cy="8" r="2.5"/><circle cx="17" cy="8" r="2.5"/><circle cx="12" cy="7" r="2.5"/><path d="M3 19v-1a4 4 0 0 1 4-4M21 19v-1a4 4 0 0 0-4-4M7 19v-1.5a5 5 0 0 1 10 0V19"/>',
   };
   const icon = (name, label) => `<svg class="ico" viewBox="0 0 24 24" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}>${ICONS[name]}</svg>`;
@@ -155,6 +156,28 @@ var SKI = window.SKI = window.SKI || {};
     try { data[kind] = await fn(SKI.RESORTS); status[kind] = "ok"; }
     catch (e) { console.error(e); status[kind] = "error"; }
     render();
+  }
+  /**
+   * Put each stay with a town on the map and route it to the lifts, one at a time (Nominatim allows one
+   * request a second). The answer is kept on the stay, so it travels with saved plans and share links.
+   */
+  const locating = new Set();
+  let locatingBusy = false;
+  async function locateStays() {
+    if (locatingBusy) return; // the running loop picks up stays added meanwhile
+    locatingBusy = true;
+    try {
+      for (;;) {
+        const o = state.offers.find(o => o.town && o.where === undefined && !locating.has(o.id));
+        if (!o) break;
+        const r = SKI.RESORTS.find(r => r.id === o.resortId);
+        locating.add(o.id); render();
+        try { o.where = r ? await SKI.locateStay(o.town, r) : null; }
+        catch (e) { console.warn("stay", o.town, e); o.where = null; }
+        locating.delete(o.id); save(); render();
+        await new Promise(res => setTimeout(res, 1100));
+      }
+    } finally { locatingBusy = false; }
   }
   const loadForecast = () => load("forecast", SKI.getForecasts);
   const loadHistory = () => load("history", SKI.getHistory);
@@ -499,6 +522,15 @@ var SKI = window.SKI = window.SKI || {};
       pills.push(`<span class="badge b-powder" data-tip="${esc(t("powderSoonTip", { cm: Math.round(x.next7) }))}">${icon("powder")}${esc(t("powderSoon", { cm: Math.round(x.next7) }))}</span>`);
     return pills.join("");
   }
+  // how far a stay is from the lifts: a short line with a car icon, or why we can't say yet
+  function commuteText(o) {
+    if (!o.town) return t("commuteNoTown");
+    if (locating.has(o.id) || o.where === undefined) return t("commuteFinding");
+    if (!o.where) return t("commuteNotFound", { town: o.town });
+    if (o.where.km <= SKI.WALK_KM) return t("commuteWalk");
+    return t("commuteDrive", { km: o.where.km < 10 ? o.where.km.toFixed(1) : Math.round(o.where.km), min: Math.max(1, Math.round(o.where.hours * 60)) });
+  }
+  const commuteBadge = o => `<span class="badge b-stay" data-tip="${esc(o.where ? t("commuteTip", { name: o.where.name }) : "")}">${icon(o.where && o.where.km <= SKI.WALK_KM ? "walk" : "car")}${esc(commuteText(o))}</span>`;
   // "we found somewhere to stay here": shown once the group has added an offer for the resort
   const staysFor = id => (state.offers || []).filter(o => o.resortId === id);
   function staysBadge(x) {
@@ -533,10 +565,42 @@ var SKI = window.SKI = window.SKI || {};
     const opt = (k, ic, label) => `<button type="button" role="radio" aria-checked="${rankFilter === k}" data-filter="${k}">${icon(ic)}<span>${esc(label)}</span></button>`;
     box.innerHTML = opt("all", "list", t("filterAll")) + opt("stays", "bed", t("filterStays", { n: nStays }));
   }
+  function stayRow({ o, x, total, score }, i) {
+    const facts = [esc(t("perPerson", { e: eur(total) }))];
+    if (x.maxH != null) facts.push(esc(t("longestDrive", { h: fmtH(x.maxH) })));
+    if (!x.open) facts.push(`<span class="closed-tag">${esc(t("closed"))}</span>`);
+    const chosen = x.cost.offer?.id === o.id;
+    const kind = o.kind === "pack"
+      ? `<span class="badge b-stay">${icon("ticket")}${esc(t("kindPack"))}</span>`
+      : `<span class="badge b-stay">${icon("bed")}${esc(t("kindStay"))}</span>`;
+    return `<li class="rank-row stay-row" tabindex="0" data-id="${x.r.id}" data-offer="${o.id}" aria-current="${chosen && x.r.id === selectedId}">
+      <span class="pos">${i + 1}</span>
+      <div><div class="name">${icon("bed")}<span>${esc(o.town || t(o.kind === "pack" ? "kindPack" : "kindStay"))}</span>
+          <span class="stay-at">${logo(x.r)}${esc(x.r.name)}${flag(x.r.country)}</span></div>
+        <div class="facts">${facts.map(f => `<span>${f}</span>`).join("")}</div>
+        <div class="badges">${kind}${commuteBadge(o)}${snowBadge(x)}</div>
+        <div class="bar" style="width:${score}%" aria-hidden="true"></div></div>
+      <span class="score" aria-label="${esc(t("scoreAria", { s: score }))}">${score}</span></li>`;
+  }
   function renderRanking() {
     const nStays = rows.filter(x => staysFor(x.r.id).length).length;
     const onlyStays = rankFilter === "stays" && nStays > 0;
     renderRankFilter(nStays);
+    const head = $("#rankHead");
+    head.dataset.i18n = onlyStays ? "rankingStays" : "ranking"; // so a language switch keeps the right heading
+    head.textContent = t(head.dataset.i18n);
+    if (onlyStays) {
+      // the stays themselves are ranked, each with its own costs; out-of-range ones go below
+      const stays = SKI.rankStays(state, rows);
+      const inRange = stays.filter(s => !s.x.tooFar), out = stays.filter(s => s.x.tooFar);
+      $("#ranking").innerHTML = inRange.length ? inRange.map(stayRow).join("")
+        : `<li class="empty">${esc(t("noStaysInRange", { h: state.maxDrive }))}</li>`;
+      const det = $("#outOfRange");
+      det.hidden = out.length === 0;
+      det.querySelector("summary").textContent = t("moreStaysOut", { n: out.length, h: state.maxDrive });
+      det.querySelector("ol").innerHTML = out.map((s, i) => stayRow(s, inRange.length + i)).join("");
+      return;
+    }
     // rank numbers stay those of the full list, so a filtered list still says where each resort stands
     const numbered = rows.map((x, i) => ({ x, i }));
     const keep = ({ x }) => !onlyStays || staysFor(x.r.id).length;
@@ -720,6 +784,7 @@ var SKI = window.SKI = window.SKI || {};
       `<li>${icon("people")}<span class="busy-dot lvl-${busyLevel(peak)}"></span><b>${busyWord(peak)}</b>${t("kfBusiest")}</li>`,
     ].join("");
 
+    const draft = offerDraft(tk, r.id);
     tk.innerHTML = `
       <div class="stub"><span class="big">${x.score}</span><span class="of">${t("of100")}</span><span class="flag-text">${groupName(SKI.regionGroup(r))}</span></div>
       <div class="ticket-body">
@@ -751,6 +816,32 @@ var SKI = window.SKI = window.SKI || {};
       state.start = b.dataset.date; save(); renderDates(); render();
     }));
     bindOffers(x);
+    restoreOfferDraft(tk, draft);
+  }
+
+  // The card is rebuilt on every redraw, and routes, tolls and stays load in the background, so a
+  // half-typed "add a place" form would be wiped. Keep what was typed, whether it's open, and the caret.
+  function offerDraft(tk, resortId) {
+    const form = tk.querySelector(".offer-form");
+    if (!form || form.dataset.resort !== resortId) return null;
+    const changed = [...form.elements].filter(e => e.name && (e.tagName === "SELECT"
+      ? !e.options[e.selectedIndex]?.defaultSelected : e.value !== e.defaultValue)).map(e => [e.name, e.value]);
+    const a = document.activeElement;
+    const focus = a && form.contains(a) && a.name ? { name: a.name, start: a.selectionStart, end: a.selectionEnd } : null;
+    return { open: form.closest("details")?.open, changed, focus };
+  }
+  function restoreOfferDraft(tk, draft) {
+    const form = tk.querySelector(".offer-form");
+    if (!draft || !form) return;
+    const det = form.closest("details");
+    if (det && draft.open != null) det.open = draft.open;
+    draft.changed.forEach(([name, v]) => { if (form[name]) form[name].value = v; });
+    ["kind", "basis"].forEach(n => form[n]?.dispatchEvent(new Event("change"))); // show the fields that fit
+    if (draft.focus) {
+      const el = form[draft.focus.name];
+      el?.focus({ preventScroll: true });
+      try { if (draft.focus.start != null) el.setSelectionRange(draft.focus.start, draft.focus.end); } catch { /* not a text field */ }
+    }
   }
 
   function ratingSource(r) {
@@ -837,6 +928,7 @@ var SKI = window.SKI = window.SKI || {};
         ${priced.map(p => `<div class="offer">
           <label><input type="radio" name="use-${x.r.id}" value="${p.o.id}" ${x.cost.offer?.id === p.o.id ? "checked" : ""}>
             <span><b>${esc(offerText(p.o))}</b>${p.o.note ? `<br><span class="hint">${esc(p.o.note)}</span>` : ""}<br>
+            <span class="offer-commute">${icon(p.o.where && p.o.where.km <= SKI.WALK_KM ? "walk" : "car")}${esc(commuteText(p.o))}${p.c.commute ? esc(t("commuteCost", { e: eur(p.c.commute), n: state.days })) : ""}</span><br>
             <span class="hint">${esc(t("forTrip", { days: state.days, total: eur(p.total), extra: (p.c.extraDays ? t("extraDays", { n: p.c.extraDays }) : "") + (p.c.extraNights ? t("extraNights", { n: p.c.extraNights }) : "") }))}</span></span></label>
           <span class="offer-actions">${p.o.url ? `<a href="${esc(p.o.url)}" target="_blank" rel="noopener">${t("open")}</a>` : ""}<button type="button" class="btn-remove" data-del="${p.o.id}">${t("del")}</button></span>
         </div>`).join("")}
@@ -844,7 +936,7 @@ var SKI = window.SKI = window.SKI || {};
       </div>` : `<p class="hint">${esc(t("noPlaces", { e: eur(x.r.lodging) }))}</p>`;
     return `${list}
       <details class="add-offer"${priced.length ? "" : " open"}><summary>${t("addPlace")}</summary>
-        <form class="offer-form">
+        <form class="offer-form" data-resort="${x.r.id}">
           <div class="field-row">
             <label class="field">${t("whatIs")}<select name="kind"><option value="stay">${t("accOnly")}</option><option value="pack">${t("accPass")}</option></select></label>
             <label class="field">${t("town")}<input name="town" placeholder="${esc(t("townEg"))}"></label>
@@ -891,7 +983,9 @@ var SKI = window.SKI = window.SKI || {};
         url: /^https?:\/\//.test(form.url.value.trim()) ? form.url.value.trim() : "", note: form.note.value.trim(),
       };
       if (!(o.price > 0)) { form.price.focus(); return; }
+      form.reset(); // added: start the next one empty, so the redraw doesn't bring these values back
       state.offers.push(o); state.useOffer[x.r.id] = o.id; save(); render();
+      if (o.town) locateStays();
     });
   }
   function costTable(x) {
@@ -924,6 +1018,7 @@ var SKI = window.SKI = window.SKI || {};
       lines.push([liftLine, c.lift]);
       lines.push([c.offer ? t("lodgingOffer", { o: offerText(c.offer), e: eur(c.perNight) }) : t("lodgingEst", { n: nights, e: eur(r.lodging) }), c.lodging]);
     }
+    if (c.commute) lines.push([t("commuteLine", { n: state.days, km: c.offer.where.km < 10 ? c.offer.where.km.toFixed(1) : Math.round(c.offer.where.km) }), c.commute]);
     lines.push([t("carAvg"), x.routesReady ? c.travel - c.tolls : null]);
     lines.push([c.tollsReady || !x.routesReady ? t("tollsAvg") : t("tollsAvgLoading"), x.routesReady && c.tollsReady ? c.tolls : null]);
     return `<table class="tbl"><tbody>${lines.map(([l, v]) => `<tr><td>${esc(l)}</td><td class="num">${v == null ? "–" : eur(v)}</td></tr>`).join("")}</tbody>
@@ -977,11 +1072,18 @@ var SKI = window.SKI = window.SKI || {};
   phoneQuery.addEventListener("change", () => map && setTimeout(() => map.invalidateSize(), 0));
   document.addEventListener("click", e => {
     const el = e.target.closest("[data-id]");
-    if (el && (el.classList.contains("rank-row") || el.closest(".advisor"))) select(el.dataset.id);
+    if (el && (el.classList.contains("rank-row") || el.closest(".advisor"))) openRow(el);
   });
   document.addEventListener("keydown", e => {
-    if ((e.key === "Enter" || e.key === " ") && e.target.classList?.contains("rank-row")) { e.preventDefault(); select(e.target.dataset.id); }
+    if ((e.key === "Enter" || e.key === " ") && e.target.classList?.contains("rank-row")) { e.preventDefault(); openRow(e.target); }
   });
+  // a stay row opens its resort with that stay chosen, so the card's costs are that stay's
+  function openRow(el) {
+    if (el.dataset.offer && state.useOffer[el.dataset.id] !== el.dataset.offer) {
+      state.useOffer[el.dataset.id] = el.dataset.offer; save(); render();
+    }
+    select(el.dataset.id);
+  }
 
   function renderTripLine() {
     const n = state.friends.length, c = state.cars.length;
@@ -1052,5 +1154,6 @@ var SKI = window.SKI = window.SKI || {};
   loadForecast();
   loadHistory();
   loadRoutes().then(fitMap);
+  locateStays();
   if (location.hash.startsWith("#plan=")) { save(); history.replaceState(null, "", location.pathname); }
 })();

@@ -24,7 +24,9 @@ It ranks resorts in Spain, Andorra, the French Pyrenees and (optionally) the Fre
   rate for any other toll road. Tolls are per car, there and back, split among its passengers.
 - **Cost per person**: lift passes, lodging × nights (set on its own, one per ski day by default) and each person's share of their car. If you add an
   apartment or a lodging + lift pass pack you found (priced per person or for the whole place), costs use the
-  cheapest one, or the one you pick, instead of our estimate.
+  cheapest one, or the one you pick, instead of our estimate. A stay's town is found on the map (Nominatim) and
+  routed to the lifts (OSRM); each car's daily drive there and back is added to that stay's cost. A bed badge marks
+  resorts where you've found a stay, and the "With stays" switch ranks the stays themselves.
 - **Snow certainty**: how many of the last 10 winters had good natural snow on your exact dates (Open-Meteo
   archive), plus credit for snowmaking. This matters in Spain, where winters vary a lot.
 - **Size and quality**: km of slopes by colour plus a rating. Totals and red/black km come from Skiresort.info. Its
