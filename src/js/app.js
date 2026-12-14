@@ -1,6 +1,7 @@
 // UI: state, persistence, map, ranking, advisor and the resort "ticket".
 var SKI = window.SKI = window.SKI || {};
-(function () {
+// async only so a compressed share link can be unpacked before the plan is read
+(async function () {
   const $ = sel => document.querySelector(sel);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmtH = SKI.fmtH, eur = SKI.eur, t = SKI.t;
@@ -122,9 +123,33 @@ var SKI = window.SKI = window.SKI || {};
     localStorage.removeItem("ski:state");
   }
 
-  // a share link: the plan, and which trip it is (links from before trips carry no _trip, so they're always new)
+  // ---------- share links ----------
+  // #z=<deflate-raw, base64url> since links were compressed (a plan with stays is a third of the size or less);
+  // #plan=<base64 JSON> before that, still read. Both carry the plan plus _trip (none on links from before trips).
+  const isLink = h => /^#(z|plan)=/.test(h);
+  const squeeze = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+  const toB64url = bytes => {
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  };
+  const fromB64url = str => Uint8Array.from(atob(str.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+  async function encodeLink(obj) {
+    const json = JSON.stringify(obj);
+    if (typeof CompressionStream === "function") {
+      try { return "#z=" + toB64url(await squeeze(new TextEncoder().encode(json), new CompressionStream("deflate-raw"))); }
+      catch { /* fall back to the plain form */ }
+    }
+    return "#plan=" + btoa(unescape(encodeURIComponent(json)));
+  }
+  async function decodeLink(hash) {
+    if (hash.startsWith("#z=")) return JSON.parse(new TextDecoder().decode(await squeeze(fromB64url(hash.slice(3)), new DecompressionStream("deflate-raw"))));
+    if (hash.startsWith("#plan=")) return JSON.parse(decodeURIComponent(escape(atob(hash.slice(6)))));
+    return null;
+  }
+  // the plan and which trip it is (links from before trips carry no _trip, so they're always new)
   let linkIn = null;
-  try { if (location.hash.startsWith("#plan=")) linkIn = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(6))))); } catch { /* bad link: ignore */ }
+  try { linkIn = await decodeLink(location.hash); } catch { /* bad link: ignore */ }
   let currentId = null;
   let linkNote = null; // what to say about the link once the page is up
   let blankAt = 0; // set when nothing was left to open, so a fresh trip was made
@@ -504,9 +529,13 @@ var SKI = window.SKI = window.SKI || {};
     $("#shareBtn").addEventListener("click", async () => {
       const meta = tripList().find(x => x.id === currentId) || {};
       const payload = { ...state, _trip: { id: currentId, name: meta.name || "", updated: meta.updated || Date.now() } };
-      const link = location.href.split("#")[0] + "#plan=" + btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
-      try { await navigator.clipboard.writeText(link); $("#shareBtn").textContent = t("linkCopied"); }
-      catch { prompt(t("copyPrompt"), link); }
+      const link = encodeLink(payload).then(h => location.href.split("#")[0] + h);
+      try {
+        // handing the clipboard a promise keeps the click's permission while the link is compressed (Safari)
+        if (window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ "text/plain": link.then(l => new Blob([l], { type: "text/plain" })) })]);
+        else await navigator.clipboard.writeText(await link);
+        $("#shareBtn").textContent = t("linkCopied");
+      } catch { prompt(t("copyPrompt"), await link); }
       setTimeout(() => ($("#shareBtn").textContent = t("share")), 2000);
     });
 
@@ -1522,7 +1551,7 @@ var SKI = window.SKI = window.SKI || {};
     // another tab renamed, added or deleted a trip
     addEventListener("storage", e => { if (e.key === TRIPS) { renderTripButton(); if (!menu.hidden) renderTripMenu(); } });
     // a share link pasted into this tab only changes the hash: load it properly
-    addEventListener("hashchange", () => { if (location.hash.startsWith("#plan=")) location.reload(); });
+    addEventListener("hashchange", () => { if (isLink(location.hash)) location.reload(); });
     renderTripButton();
     if (linkNote) tellAboutLink(linkNote);
     else offerUndo();
@@ -1569,6 +1598,6 @@ var SKI = window.SKI = window.SKI || {};
   loadHistory();
   loadRoutes().then(fitMap);
   locateStays();
-  if (location.hash.startsWith("#plan=")) history.replaceState(history.state, "", location.pathname);
+  if (isLink(location.hash)) history.replaceState(history.state, "", location.pathname);
   initTrips();
 })();

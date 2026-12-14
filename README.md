@@ -102,6 +102,10 @@ of theirs is overwritten. If they already have that trip (they opened an earlier
 edited), a newer link asks whether to update their copy, keep both, or keep theirs; an older or identical link just opens
 their copy. A link is a snapshot, not a live document: edit, then send a new link.
 
+Links are compressed (`#z=`: the plan's JSON, deflated with the browser's `CompressionStream` and base64url-encoded),
+which makes a typical plan with a few stays about a third of the length, short enough for a QR code. Older `#plan=`
+links (plain base64 JSON) still open, and a browser without `CompressionStream` makes those instead.
+
 ## Several trips
 
 The planner keeps any number of trips in the browser (`localStorage`: the list in `ski:trips`, each plan in
