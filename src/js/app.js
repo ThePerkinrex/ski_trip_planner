@@ -964,15 +964,16 @@ var SKI = window.SKI = window.SKI || {};
   }
   const planNote = (m, r) => [m.name ? t("officialMapOfArea", { name: m.name }) : t("officialMapNote"), m.season ? t("planSeason", { season: m.season }) : "",
     t("planFrom", { host: new URL(m.url).hostname.replace(/^www\./, "") })].filter(Boolean).join(" · ");
-  /** An official piste map: images in a zoomable viewer, PDFs and interactive maps in a frame. */
+  /** A PDF's address, at the page its map is on. */
+  const pdfAt = m => m.page ? `${m.url}#page=${m.page}` : m.url;
+  /** An official piste map: images in a zoomable viewer, PDFs in a frame. */
   function openOfficialMap(r, m) {
     const title = m.name ? `${r.name}: ${m.name}` : r.name;
     if (m.kind !== "image") {
-      mapDialog("planFrame", title, planNote(m, r), m.url);
+      mapDialog("planFrame", title, planNote(m, r), pdfAt(m));
       const f = $("#planFrame");
       f.title = title;
-      // PDFs open fitted to the frame; the Andorran resorts' interactive maps take the page's language
-      f.src = m.kind === "pdf" ? m.url + "#view=Fit" : m.url.includes("2dmap.grandvaliraresorts.com") ? `${m.url}?lang=${SKI.LANG}` : m.url;
+      f.src = pdfAt(m) + (m.page ? "&" : "#") + "view=Fit";
       if (m.mb > 5) { $("#planStatus").textContent = t("planLoading", { mb: m.mb }); $("#planStatus").hidden = false; f.onload = () => ($("#planStatus").hidden = true); }
       return;
     }
@@ -1028,7 +1029,7 @@ var SKI = window.SKI = window.SKI || {};
     return maps.map((m, i) => {
       const label = m.name ? t("officialMapOf", { name: m.name }) : t("officialMap");
       if (m.kind === "pdf" && (m.embed === false || isPhone()))
-        return `<a class="btn btn-small" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${icon("map")}${esc(label)} <span class="kind">PDF</span>${icon("out")}</a>`;
+        return `<a class="btn btn-small" href="${esc(pdfAt(m))}" target="_blank" rel="noopener noreferrer">${icon("map")}${esc(label)} <span class="kind">PDF</span>${icon("out")}</a>`;
       return `<button type="button" class="btn btn-small" data-plan="${i}">${icon("map")}${esc(label)}</button>`;
     }).join("");
   }
