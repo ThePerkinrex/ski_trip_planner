@@ -797,7 +797,8 @@ SKI.PISTE_MAPS = {
   grandvalira: [{ kind: "pdf", mb: 3, url: "https://www.grandvalira.com/sites/default/files/document/2026-02/MAPA_GV26_CAS_0.pdf" }],
   palarinsal: [{ kind: "image", url: "https://www.palarinsal.com/sites/default/files/2026-11/PA_Planigrafia_CAT_CAST_2.jpg", season: "2026/27" }],
   arcalis: [{ kind: "pdf", mb: 2, url: "https://www.ordinoarcalis.com/sites/default/files/document/2025-10/OA_HI-25-26_PLANIGRAFIA_CAT-CAST_PDF_AMB%20LLEGENDA_compressed.pdf", season: "2026/27" }],
-  grandtourmalet: [{ kind: "image", url: "https://storage.googleapis.com/npy-website-media-prod/grand_tourmalet_plan_pistes_2025_2026.webp", season: "2025/26" }],
+  // The resort's own 2025/26 image is only 1700 px wide; the tourist board's 2024/25 PDF of the same map is sharp at any zoom
+  grandtourmalet: [{ kind: "pdf", mb: 2, url: "https://cdt65.media.tourinsoft.com/upload/plan-pistes-grand-tourmalet.pdf", season: "2024/25" }],
   saintlary: [{ kind: "image", url: "https://www.saintlary.com/app/uploads/saintlary-tourisme/2026/01/thumbs/59082/plan-des-pistes-2025-de-saint-lary-1920x1357.webp", season: "2025/26" }],
   peyragudes: [{ kind: "image", url: "https://storage.googleapis.com/npy-website-media-prod/peyragudes_plan_pistes_2025_2026.webp", season: "2025/26" }],
   cauterets: [{ kind: "pdf", embed: false, page: 2, mb: 4, url: "https://www.cauterets.com/app/uploads/2025/10/plan-des-pistes-2027-vdef-bd.pdf", season: "2026/27" }],
