@@ -23,13 +23,14 @@ SKI.advise = function (state, rows, status) {
     if (n > 5) notes.push({ text: t("a_seats", { car: SKI.carLabel(c, state.friends), n }) });
   }
   if (!ok.length) {
-    notes.push({ text: t("a_none", { h: state.maxDrive }) });
+    notes.push({ text: t("a_none", { h: SKI.limitText(state) }) });
     return notes;
   }
 
   const top = ok[0];
-  const strengths = Object.entries(top.parts).filter(([k]) => state.weights[k] > 0)
-    .sort((a, b) => b[1] * state.weights[b[0]] - a[1] * state.weights[a[0]]).slice(0, 2).map(([k]) => t("p_" + k));
+  const w = meta.weights || state.weights; // "Short drives" as the cars weigh it
+  const strengths = Object.entries(top.parts).filter(([k]) => w[k] > 0)
+    .sort((a, b) => b[1] * w[b[0]] - a[1] * w[a[0]]).slice(0, 2).map(([k]) => t("p_" + k));
   notes.push({ id: top.r.id, text: t("a_top", { name: top.r.name, s: top.score, why: strengths.join(t("and")), e: eur(top.cost.total), h: fmtH(top.maxH ?? 0) }) });
 
   const runnerUp = ok[1];

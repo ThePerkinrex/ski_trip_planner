@@ -17,7 +17,12 @@ It ranks resorts in Spain, Andorra, the French Pyrenees and (optionally) the Fre
   in as its own row, mixed in with the resorts that have one.
 - **Cars**: assign friends to cars and pick drivers. Each car is costed per km or from fuel price (€/L) and
   consumption (L/100 km). Routes go from the driver's home through each pickup, in the fastest order, to the resort.
-  Every leg is a real OSRM route.
+  Every leg is a real OSRM route. The longest drive is set for the trip, and a car can set its own (lower for friends who
+  mind long drives, higher for those used to them): a resort is out when any car would go over its limit. The limit
+  only rules resorts out; it doesn't change scores. A car can also set how much it cares about short drives (0–5, the
+  trip's "Short drives" weight by default). Each car's drive is scored for its own people (their average time and the
+  car's whole run), and the drive part blends the cars' scores, each counted by its people and how much it cares;
+  "Short drives" then weighs as much as the people going care on average.
 - **Lift passes**: adult day prices researched from each resort's own tariff page (December 2026), with the source
   and whether it's confirmed for 2026/27. Where a resort charges by date, each trip day gets its own price:
   official high/low-season calendars where published, weekends and holidays as high season where the calendar

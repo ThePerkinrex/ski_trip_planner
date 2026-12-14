@@ -435,10 +435,28 @@ var SKI = window.SKI = window.SKI || {};
           </div>
           <p class="hint">${esc(t("worksOut", { rate: SKI.eurExact(Math.round(rate * 1000) / 1000) }))}</p>` : `
           <label class="field">${t("perKmField")}<input type="number" data-f="perKm" min="0" max="2" step="0.01" value="${c.perKm}"></label>`}
+        <label class="field">${t("carDriveWeight")}<select data-wdrive>
+          <option value="">${esc(t("carDriveWeightTrip", { w: state.weights.drive }))}</option>
+          ${[0, 1, 2, 3, 4, 5].map(w => `<option value="${w}"${c.driveWeight === w ? " selected" : ""}>${esc(t("carDriveWeightN", { w }))}</option>`).join("")}</select></label>
+        <label class="field">${t("carMaxDrive")}<input type="number" data-limit min="1" max="20" step="0.5" value="${Number.isFinite(c.maxDrive) ? c.maxDrive : ""}" placeholder="${state.maxDrive}"></label>
+        <p class="hint">${esc(t("carMaxDriveHint", { h: state.maxDrive }))}</p>
         <p class="hint">${esc(t("pickupHint"))}</p>`;
       el.querySelector('[data-f="driver"]').addEventListener("change", e => { c.driver = e.target.value; save(); renderCars(); renderFriends(); render(); });
       el.querySelectorAll('input[type="radio"]').forEach(r => r.addEventListener("change", () => { c.mode = r.value; save(); renderCars(); render(); }));
-      el.querySelectorAll('input[type="number"]').forEach(inp => inp.addEventListener("change", () => {
+      // how much this car cares about short drives; empty goes back to the trip's weight
+      el.querySelector("[data-wdrive]").addEventListener("change", e => {
+        if (e.target.value === "") delete c.driveWeight; else c.driveWeight = Number(e.target.value);
+        save(); render();
+      });
+      // this car's own drive limit; empty goes back to the trip's
+      el.querySelector("[data-limit]").addEventListener("change", e => {
+        const raw = e.target.value.trim(), v = Number(raw);
+        if (raw === "") delete c.maxDrive;
+        else if (Number.isFinite(v) && v >= 1 && v <= 20) c.maxDrive = v;
+        else { e.target.value = Number.isFinite(c.maxDrive) ? c.maxDrive : ""; return; }
+        save(); renderCars(); render();
+      });
+      el.querySelectorAll('input[type="number"][data-f]').forEach(inp => inp.addEventListener("change", () => {
         const v = Number(inp.value);
         if (Number.isFinite(v) && v >= Number(inp.min) && v <= Number(inp.max)) { c[inp.dataset.f] = v; save(); renderCars(); render(); }
         else inp.value = c[inp.dataset.f];
@@ -506,6 +524,7 @@ var SKI = window.SKI = window.SKI || {};
     bindNum("days", "days", 1, 10, v => { if (state.nights === state.days) state.nights = v; });
     bindNum("nights", "nights", 0, 14);
     bindNum("maxDrive", "maxDrive", 1, 20);
+    $("#maxDrive").addEventListener("change", () => renderCars()); // cars without a limit of their own show the trip's
     $("#start").addEventListener("change", e => { if (e.target.value) { state.start = e.target.value; save(); renderDates(); render(); } });
 
     $("#weights").innerHTML = WEIGHTS.map(([k, label]) => `
@@ -517,6 +536,7 @@ var SKI = window.SKI = window.SKI || {};
       state.weights[k] = Number(e.target.value);
       e.target.nextElementSibling.textContent = e.target.value;
       save(); render();
+      if (k === "drive") renderCars(); // cars without a weight of their own show the trip's
     });
 
     document.querySelectorAll(".regions input").forEach(cb => {
@@ -800,10 +820,10 @@ var SKI = window.SKI = window.SKI || {};
         .sort((a, b) => (a.tooFar - b.tooFar) || (b.score - a.score) || (a.load - b.load));
       const inRange = flat.filter(f => !f.tooFar), out = flat.filter(f => f.tooFar);
       $("#ranking").innerHTML = inRange.length ? inRange.map((f, i) => f.x.r.bases.length > 1 ? flatEntryRow(f, i) : rankRow(f.x, i)).join("")
-        : `<li class="empty">${esc(t("noneFit", { h: state.maxDrive }))}</li>`;
+        : `<li class="empty">${esc(t("noneFit", { h: SKI.limitText(state) }))}</li>`;
       const det = $("#outOfRange");
       det.hidden = out.length === 0;
-      det.querySelector("summary").textContent = t("moreEntriesOut", { n: out.length, h: state.maxDrive });
+      det.querySelector("summary").textContent = t("moreEntriesOut", { n: out.length, h: SKI.limitText(state) });
       det.querySelector("ol").innerHTML = out.map((f, i) => f.x.r.bases.length > 1 ? flatEntryRow(f, inRange.length + i) : rankRow(f.x, inRange.length + i)).join("");
       return;
     }
@@ -812,10 +832,10 @@ var SKI = window.SKI = window.SKI || {};
       const stays = SKI.rankStays(state, rows);
       const inRange = stays.filter(s => !s.tooFar), out = stays.filter(s => s.tooFar);
       $("#ranking").innerHTML = inRange.length ? inRange.map(stayRow).join("")
-        : `<li class="empty">${esc(t("noStaysInRange", { h: state.maxDrive }))}</li>`;
+        : `<li class="empty">${esc(t("noStaysInRange", { h: SKI.limitText(state) }))}</li>`;
       const det = $("#outOfRange");
       det.hidden = out.length === 0;
-      det.querySelector("summary").textContent = t("moreStaysOut", { n: out.length, h: state.maxDrive });
+      det.querySelector("summary").textContent = t("moreStaysOut", { n: out.length, h: SKI.limitText(state) });
       det.querySelector("ol").innerHTML = out.map((s, i) => stayRow(s, inRange.length + i)).join("");
       return;
     }
@@ -825,10 +845,10 @@ var SKI = window.SKI = window.SKI || {};
     const inRange = numbered.filter(({ x }) => !x.tooFar).filter(keep);
     const out = numbered.filter(({ x }) => x.tooFar).filter(keep);
     $("#ranking").innerHTML = inRange.length ? inRange.map(({ x, i }) => withEntries(x, rankRow(x, i))).join("") :
-      `<li class="empty">${esc(onlyStays ? t("noStaysInRange", { h: state.maxDrive }) : t("noneFit", { h: state.maxDrive }))}</li>`;
+      `<li class="empty">${esc(onlyStays ? t("noStaysInRange", { h: SKI.limitText(state) }) : t("noneFit", { h: SKI.limitText(state) }))}</li>`;
     const det = $("#outOfRange");
     det.hidden = out.length === 0;
-    det.querySelector("summary").textContent = t("moreOut", { n: out.length, h: state.maxDrive });
+    det.querySelector("summary").textContent = t("moreOut", { n: out.length, h: SKI.limitText(state) });
     det.querySelector("ol").innerHTML = out.map(({ x, i }) => withEntries(x, rankRow(x, i))).join("");
   }
   $("#rankFilter").addEventListener("click", e => {
@@ -952,13 +972,13 @@ var SKI = window.SKI = window.SKI || {};
     const personRows = x.drives.map(d => `<tr><td>${esc(d.name)}${d.driver ? t("driving") : ""}</td><td>${d.carRef ? carDot(d.carRef) : ""}${esc(d.car)}</td>
       <td class="num">${d.hours != null ? fmtH(d.hours) : "–"}</td><td class="num">${d.share != null ? eur(d.share) : "–"}</td></tr>`).join("");
     const parts = WEIGHTS.map(([k, label]) => {
-      const v = Math.round(x.parts[k] * 100), off = state.weights[k] === 0;
+      const v = Math.round(x.parts[k] * 100), off = (rows.meta.weights || state.weights)[k] === 0;
       return `<div class="part ${off ? "off" : ""}"><span>${label}</span><span class="track"><span class="fill" style="width:${v}%"></span></span><span class="val">${v}</span></div>`;
     }).join("");
     const warn = [];
     if (x.closedSeason) warn.push(t("closedSeason", { season: SKI.seasonOf(state.start) }));
     else if (!x.open) warn.push(t("closedMonth"));
-    if (x.tooFar) warn.push(t("overLimit", { h: state.maxDrive }));
+    (x.over || []).forEach(c => warn.push(t("overLimit", { car: c.label, h: fmtH(c.hours), lim: SKI.carLimit(c.car, state) })));
 
     const forecastIntro = meta.beyondForecast
       ? `<p class="beyond">${esc(t("beyondChart", { d: SKI.daysBetween(meta.forecastEnd, state.start), from: SKI.longDate(meta.forecastFrom) }))}</p>`
@@ -1404,7 +1424,7 @@ var SKI = window.SKI = window.SKI || {};
     $("#sumWhen").textContent = t("sumWhen", { day: dayLabel(state.start), n: state.days, k: state.nights });
     const top = WEIGHTS.filter(([k]) => state.weights[k] > 0).sort((a, b) => state.weights[b[0]] - state.weights[a[0]]);
     const best = top.filter(([k]) => state.weights[k] === state.weights[top[0]?.[0]]).map(([, l]) => l.toLowerCase());
-    $("#sumPrefs").textContent = best.length ? t("sumPrefs", { list: best.slice(0, 2).join(t("and")) + (best.length > 2 ? t("andMore") : ""), h: state.maxDrive }) : t("nothingWeighted");
+    $("#sumPrefs").textContent = best.length ? t("sumPrefs", { list: best.slice(0, 2).join(t("and")) + (best.length > 2 ? t("andMore") : ""), h: SKI.limitText(state) }) : t("nothingWeighted");
   }
   const openPanels = JSON.parse(localStorage.getItem("ski:panels") || "{}");
   document.querySelectorAll("details[data-panel]").forEach(d => {

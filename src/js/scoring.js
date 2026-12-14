@@ -22,6 +22,15 @@ SKI.carLabel = (c, friends) => {
   const d = friends.find(f => f.id === c.driver);
   return c.name || (d?.name ? SKI.t("carOf", { name: d.name }) : SKI.t("car"));
 };
+/** The longest drive a car will do, in hours: its own, or the trip's when it has none. */
+SKI.carLimit = (c, state) => (Number.isFinite(c.maxDrive) ? c.maxDrive : state.maxDrive);
+/** How much a car cares about short drives (0–5): its own weight, or the trip's "Short drives" when it has none. */
+SKI.carDriveWeight = (c, state) => (Number.isFinite(c?.driveWeight) ? c.driveWeight : state.weights.drive);
+/** The drive limit for messages: "7", or "4–9" when cars have limits of their own. */
+SKI.limitText = state => {
+  const hs = state.cars.map(c => SKI.carLimit(c, state)), lo = Math.min(...hs), hi = Math.max(...hs);
+  return lo === hi ? String(lo) : `${lo}–${hi}`;
+};
 
 /** Winter season a date falls in, as "2026/27". */
 SKI.seasonOf = iso => { const y = Number(iso.slice(0, 4)) - (Number(iso.slice(5, 7)) < 7 ? 1 : 0); return `${y}/${String((y + 1) % 100).padStart(2, "0")}`; };
@@ -424,14 +433,14 @@ function scoreOf(w, parts) {
  * worked out from this stay's own costs (lodging or pack, lift, daily drive, travel) on the same scale.
  */
 SKI.rankStays = function (state, rows) {
-  const { lo, hi } = rows.meta.costRange;
+  const { lo, hi } = rows.meta.costRange, weights = rows.meta.weights;
   const out = rows.flatMap(x => x.cost.offers.map(p => {
     // the drive from home is to this stay, once it's been found and routed; until then, to the resort
     const trip = p.trip || x;
     const total = p.total + trip.travel;
     const costPart = hi > lo ? 1 - clamp01((total - lo) / (hi - lo)) : 1;
-    const tooFar = trip.routesReady && trip.maxH > state.maxDrive;
-    return { o: p.o, x, c: p.c, trip, total, tooFar, score: scoreOf(state.weights, { ...x.parts, drive: trip.driveScore, cost: costPart }) };
+    const tooFar = trip.tooFar;
+    return { o: p.o, x, c: p.c, trip, total, tooFar, score: scoreOf(weights, { ...x.parts, drive: trip.driveScore, cost: costPart }) };
   }));
   return out.sort((a, b) => (a.tooFar - b.tooFar) || (b.score - a.score) || (a.total - b.total));
 };
@@ -452,6 +461,9 @@ SKI.evaluate = function (state, data) {
   const tripSeason = SKI.seasonOf(state.start), nowSeason = SKI.seasonOf(today);
   const laterSeason = tripSeason > nowSeason;
   const located = state.friends.filter(f => f.place);
+  // "Short drives" weighs as much as the people going care, car by car: a car of three that minds counts three times
+  const carOf = f => state.cars.find(c => c.id === f.car);
+  const weights = { ...state.weights, drive: located.length ? located.reduce((s, f) => s + SKI.carDriveWeight(carOf(f), state), 0) / located.length : state.weights.drive };
 
   // ---- driving: real routes, car by car, to one destination ----
   const tripTo = destKey => {
@@ -471,12 +483,27 @@ SKI.evaluate = function (state, data) {
     });
     const maxH = routesReady ? Math.max(...cars.map(c => c.hours)) : null;
     const avgH = routesReady ? drives.reduce((s, d) => s + d.hours, 0) / drives.length : null;
-    const load = routesReady ? 0.6 * avgH + 0.4 * maxH : Infinity; // what the group feels: the average and the longest
-    const driveScore = routesReady ? 1 - clamp01((load - 1.5) / 7.5) : 0.5;
+    // cars over their own limit (a car can have one: some don't mind 8 hours, others balk at 4)
+    const over = routesReady ? cars.filter(c => c.hours > SKI.carLimit(c.car, state)) : [];
+    const load = routesReady ? 0.6 * avgH + 0.4 * maxH : Infinity; // what the group sits through: the average and the longest
+    // each car scores the drive its own people sit through (their average and the car's whole run); the drive part
+    // is those scores averaged over the people, each counted by how much their car cares. A car's drive limit only
+    // rules resorts out (tooFar), it doesn't change the score.
+    let driveScore = 0.5;
+    if (routesReady) {
+      const per = cars.map(c => {
+        const own = drives.filter(d => d.carRef === c.car);
+        const avg = own.reduce((s, d) => s + d.hours, 0) / own.length;
+        return { n: own.length, w: SKI.carDriveWeight(c.car, state), s: 1 - clamp01((0.6 * avg + 0.4 * c.hours - 1.5) / 7.5) };
+      }).filter(x => x.n);
+      const by = x => x.n * (weights.drive > 0 ? x.w : 1);
+      const total = per.reduce((s, x) => s + by(x), 0);
+      driveScore = total ? per.reduce((s, x) => s + by(x) * x.s, 0) / total : 0.5;
+    }
     const travel = routesReady ? drives.reduce((s, d) => s + d.share, 0) / drives.length : 0;
     const tollsTravel = routesReady ? drives.reduce((s, d) => s + d.tollShare, 0) / drives.length : 0;
     const tollsReady = routesReady && cars.every(c => c.toll);
-    return { destKey, cars, routesReady, drives, maxH, avgH, load, driveScore, travel, tollsTravel, tollsReady };
+    return { destKey, cars, routesReady, drives, maxH, avgH, load, driveScore, travel, tollsTravel, tollsReady, over, tooFar: over.length > 0 };
   };
 
   const rows = SKI.RESORTS.filter(r => state.regions[SKI.regionGroup(r)]).map(r => {
@@ -504,7 +531,7 @@ SKI.evaluate = function (state, data) {
     });
     const stayTrip = cost.offers.find(p => p.o === cost.offer)?.trip || null;
     const main = stayTrip || chosen.trip;
-    const { cars, routesReady, drives, maxH, avgH, driveScore, travel } = main;
+    const { cars, routesReady, drives, maxH, avgH, driveScore, travel, over } = main;
     const stayBase = stayTrip && r.bases.find(b => b.id === SKI.stayBase(cost.offer));
     const dest = stayTrip ? { kind: "stay", key: main.destKey, name: cost.offer.where.name, offer: cost.offer, base: stayBase || chosen.base }
       : { kind: "base", key: main.destKey, name: chosen.base.name, base: chosen.base };
@@ -555,7 +582,7 @@ SKI.evaluate = function (state, data) {
     const reasons = [...new Set(crowdDays.flatMap(d => d.reasons.filter(x => x.kind !== "weekend").map(x => x.label)))];
 
     return {
-      r, cars, drives, avgH, maxH, routesReady, driveScore, travel, dest, baseTrips, autoBase: quickest.base, pickedBase: picked?.base || null,
+      r, cars, drives, avgH, maxH, routesReady, driveScore, travel, over, dest, baseTrips, autoBase: quickest.base, pickedBase: picked?.base || null,
       chosenBase: chosen.base, stayTrip: !!stayTrip,
       cost, open, closedSeason, fresh, tripSnow, depth, rainDays, coverage, last60, next7,
       past, natural, certainty,
@@ -564,7 +591,7 @@ SKI.evaluate = function (state, data) {
         snow: amount * closedFactor, certainty: certainty * closedFactor, drive: driveScore,
         cost: 0, terrain: terrainScore, crowds: 1 - pressure / dates.length,
       },
-      tooFar: routesReady && maxH > state.maxDrive,
+      tooFar: over.length > 0,
     };
   });
 
@@ -574,7 +601,7 @@ SKI.evaluate = function (state, data) {
   const lo = Math.min(...costs), hi = Math.max(...costs);
   const costPart = total => (hi > lo ? 1 - clamp01((total - lo) / (hi - lo)) : 1);
   rows.forEach(x => { x.parts.cost = costPart(x.cost.total); });
-  rows.forEach(x => { x.score = scoreOf(state.weights, x.parts); });
+  rows.forEach(x => { x.score = scoreOf(weights, x.parts); });
 
   // ---- ways in: each scored as its own trip (its drive, its travel cost), like a resort of its own ----
   rows.forEach(x => {
@@ -586,9 +613,9 @@ SKI.evaluate = function (state, data) {
     x.entries = x.baseTrips.map(({ base, trip }) => {
       const total = here + trip.travel;
       const partsAt = cost => ({ ...x.parts, drive: trip.driveScore, cost: costPart(cost) });
-      const score = scoreOf(state.weights, partsAt(total));
-      const rankScore = tollsAll ? score : scoreOf(state.weights, partsAt(total - trip.tollsTravel));
-      return { base, trip, total, score, rankScore, tollsPending: trip.routesReady && !trip.tollsReady, tooFar: trip.routesReady && trip.maxH > state.maxDrive,
+      const score = scoreOf(weights, partsAt(total));
+      const rankScore = tollsAll ? score : scoreOf(weights, partsAt(total - trip.tollsTravel));
+      return { base, trip, total, score, rankScore, tollsPending: trip.routesReady && !trip.tollsReady, tooFar: trip.tooFar,
         stays: x.cost.offers.filter(p => SKI.stayBase(p.o) === base.id).length };
     }).sort((a, b) => (a.tooFar - b.tooFar) || (b.rankScore - a.rankScore) || (a.trip.load - b.trip.load));
     x.bestEntry = x.entries.find(e => e.trip.routesReady) ? x.entries[0] : null;
@@ -596,7 +623,7 @@ SKI.evaluate = function (state, data) {
     const best = x.bestEntry;
     if (x.pickedBase || x.stayTrip || !best || best.base === x.chosenBase) return;
     const t = best.trip;
-    Object.assign(x, { cars: t.cars, drives: t.drives, avgH: t.avgH, maxH: t.maxH, routesReady: t.routesReady, driveScore: t.driveScore, travel: t.travel,
+    Object.assign(x, { cars: t.cars, drives: t.drives, avgH: t.avgH, maxH: t.maxH, routesReady: t.routesReady, driveScore: t.driveScore, travel: t.travel, over: t.over,
       chosenBase: best.base, autoBase: best.base, dest: { kind: "base", key: t.destKey, name: best.base.name, base: best.base } });
     x.cost.travel = t.travel; x.cost.tolls = t.tollsTravel; x.cost.tollsReady = t.tollsReady;
     x.cost.total = best.total;
@@ -606,6 +633,6 @@ SKI.evaluate = function (state, data) {
   });
   rows.forEach(x => { if (!x.bestEntry) return; x.autoBase = x.bestEntry.base; });
   rows.sort((a, b) => (a.tooFar - b.tooFar) || (b.score - a.score));
-  rows.meta = { costRange: { lo, hi }, laterSeason: laterSeason ? { season: tripSeason, now: nowSeason } : null, forecastEnd, beyondForecast: state.start > forecastEnd, forecastFrom: addDays(state.start, -(SKI.FORECAST_DAYS - 1)) };
+  rows.meta = { weights, costRange: { lo, hi }, laterSeason: laterSeason ? { season: tripSeason, now: nowSeason } : null, forecastEnd, beyondForecast: state.start > forecastEnd, forecastFrom: addDays(state.start, -(SKI.FORECAST_DAYS - 1)) };
   return rows;
 };
