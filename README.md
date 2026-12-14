@@ -96,8 +96,18 @@ GitHub Pages it is served as a submodule of the personal site, published under `
 
 ## Share with friends
 
-**Copy share link** puts the whole plan (friends, cars, dates, weights, places you found, ways in you picked) in the URL. When a friend opens it,
-their planner loads your setup.
+**Copy share link** puts the whole plan (friends, cars, dates, weights, places you found, ways in you picked) in the URL,
+along with the trip's name, an id and when it was last changed. When a friend opens it, it's added to their trips; nothing
+of theirs is overwritten. If they already have that trip (they opened an earlier link, or it's their own trip coming back
+edited), a newer link asks whether to update their copy, keep both, or keep theirs; an older or identical link just opens
+their copy. A link is a snapshot, not a live document: edit, then send a new link.
+
+## Several trips
+
+The planner keeps any number of trips in the browser (`localStorage`: the list in `ski:trips`, each plan in
+`ski:trip:<id>`). The trip button beside the title switches between them, renames the open one (unnamed trips go by their
+dates), starts a new one, duplicates the open one (to try other dates or another group), and deletes them, with a
+few seconds to undo. Each tab remembers which trip it has open. Plans saved before trips existed become the first trip.
 
 ## Data sources and caveats
 

@@ -100,6 +100,58 @@ button, input { font: inherit; color: inherit; }
 .w-tag { margin-left: 0.4rem; font-size: 0.7rem; font-weight: 600; padding: 0.05rem 0.4rem; border-radius: 999px;
   box-shadow: inset 0 0 0 1px var(--rule); color: var(--ink-soft); cursor: help; }
 .w-tag[hidden] { display: none; }
+/* trips saved in this browser: a switcher beside the wordmark */
+.trip-picker { position: relative; }
+.trip-btn {
+  display: inline-flex; align-items: center; gap: 0.35rem; max-width: 18rem; cursor: pointer;
+  background: rgba(255, 255, 255, 0.08); color: var(--night-ink); border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 3px; padding: 0.25rem 0.45rem 0.25rem 0.55rem; font-weight: 600;
+}
+.trip-btn:hover, .trip-btn[aria-expanded="true"] { background: rgba(255, 255, 255, 0.16); border-color: var(--night-ink); }
+.trip-btn #tripBtnName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trip-btn .ico { width: 1rem; height: 1rem; flex: none; }
+.trip-menu {
+  position: absolute; z-index: 1500; top: calc(100% + 0.4rem); left: 0; width: min(24rem, calc(100vw - 2rem)); box-sizing: border-box;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--rule); border-radius: 4px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); padding: 0.9rem 1rem 1rem;
+}
+.trip-menu .sub-head { margin-top: 0.4rem; }
+.trip-list { list-style: none; margin: 0 0 0.75rem; padding: 0; display: grid; gap: 0.3rem; max-height: 50vh; overflow-y: auto; }
+.trip-item { display: flex; align-items: center; gap: 0.5rem; }
+.trip-open {
+  all: unset; flex: 1; min-width: 0; cursor: pointer; display: flex; flex-direction: column; gap: 0.05rem;
+  padding: 0.35rem 0.5rem; border-radius: 3px; border-left: 3px solid transparent;
+}
+.trip-open:hover { background: var(--blue-soft); }
+.trip-open:focus-visible { outline: 2px solid var(--red); outline-offset: -2px; }
+.trip-open b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trip-open span { font-size: 0.8rem; color: var(--ink-soft); }
+.trip-item.here .trip-open { border-left-color: var(--red); background: var(--ground); }
+.trip-menu .form-actions { flex-wrap: wrap; }
+
+/* a short message at the bottom (a trip added from a link, deleted, ...) */
+.toast {
+  position: fixed; z-index: 2000; left: 50%; bottom: 1.25rem; transform: translateX(-50%);
+  width: max-content; max-width: calc(100vw - 2rem); box-sizing: border-box;
+  display: flex; align-items: center; gap: 0.75rem;
+  background: var(--night); color: var(--night-ink); border-radius: 4px; padding: 0.55rem 0.6rem 0.55rem 0.9rem;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3); font-size: 0.92rem;
+}
+.toast > span { flex: 0 1 auto; min-width: 0; }
+.toast-btn { all: unset; flex: none; cursor: pointer; font-weight: 600; color: var(--night-ink); text-decoration: underline; text-underline-offset: 3px; }
+.toast-close { all: unset; flex: none; cursor: pointer; width: 1.6rem; text-align: center; font-size: 1.2rem; line-height: 1; color: var(--night-soft); }
+.toast-btn:focus-visible, .toast-close:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+
+/* asked when a share link has a newer version of a trip you already have */
+.trip-dialog {
+  max-width: min(30rem, calc(100vw - 2rem)); box-sizing: border-box; border: 0; border-top: 3px solid var(--red); border-radius: 4px;
+  background: var(--paper); color: var(--ink); padding: 1.1rem 1.25rem 1.2rem; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+.trip-dialog::backdrop { background: rgba(10, 20, 34, 0.55); }
+.trip-dialog h2 { font-size: 1.4rem; margin-bottom: 0.4rem; }
+.trip-dialog p { margin: 0 0 1rem; color: var(--ink-soft); }
+.trip-dialog .form-actions { flex-wrap: wrap; }
+
 .masthead-actions { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; }
 .status { color: var(--night-soft); font-size: 0.875rem; }
 .masthead .btn { background: var(--night-ink); border-color: var(--night-ink); color: var(--night); }
@@ -501,6 +553,8 @@ button, input { font: inherit; color: inherit; }
   .wordmark { font-size: 1.5rem; }
   .trip-line { font-size: 0.85rem; flex-basis: 100%; }
   .masthead-actions { margin-left: 0; flex-wrap: wrap; gap: 0.5rem; }
+  .trip-btn { max-width: calc(100vw - 12rem); }
+  .toast { bottom: calc(4.2rem + env(safe-area-inset-bottom)); }
   .masthead .status:empty { display: none; }
   .map { height: 36vh; min-height: 220px; }
   .map-hint { display: none; }

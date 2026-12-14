@@ -91,20 +91,71 @@ var SKI = window.SKI = window.SKI || {};
     return out;
   }
 
+  // ---------- trips: several plans kept in this browser ----------
+  // ski:trips lists them ({ id, name, updated, start, days, n }); each plan sits under ski:trip:<id>. The open one
+  // is remembered per tab (sessionStorage), and in localStorage as the one a new tab opens.
+  const TRIPS = "ski:trips", CURRENT = "ski:currentTrip", UNDO = "ski:undoTrip", tripKey = id => "ski:trip:" + id;
+  const tripId = () => Math.random().toString(36).slice(2, 12);
+  const readJson = (store, k) => { try { return JSON.parse(store.getItem(k)); } catch { return null; } };
+  const tripList = () => { const l = readJson(localStorage, TRIPS); return Array.isArray(l) ? l : []; };
+  const writeTrips = list => localStorage.setItem(TRIPS, JSON.stringify(list));
+  /** Save a plan under its id and refresh its entry in the list (added if missing). */
+  function storeTrip(id, plan, meta = {}) {
+    localStorage.setItem(tripKey(id), JSON.stringify(plan));
+    const list = tripList(), i = list.findIndex(x => x.id === id);
+    const entry = { id, name: "", ...list[i], ...meta, start: plan.start, days: plan.days, n: plan.friends?.length || 0 };
+    if (!entry.updated) entry.updated = Date.now();
+    if (i < 0) list.push(entry); else list[i] = entry;
+    writeTrips(list);
+    return entry;
+  }
+  const openTrip = id => { sessionStorage.setItem(CURRENT, id); localStorage.setItem(CURRENT, id); };
+  const shortDay = iso => dateFmt(iso, { day: "numeric", month: "short" });
+  /** A trip's name, or its dates when it has none. */
+  const tripLabel = m => m.name || (m.start ? (m.days > 1 ? t("range", { a: shortDay(m.start), b: shortDay(SKI.addDays(m.start, m.days - 1)) }) : shortDay(m.start)) : t("untitledTrip"));
+
+  // before there were several trips: the one saved plan becomes the first
+  if (!localStorage.getItem(TRIPS)) {
+    const old = readJson(localStorage, "ski:state");
+    writeTrips([]);
+    if (old) { const id = tripId(); storeTrip(id, old); localStorage.setItem(CURRENT, id); }
+    localStorage.removeItem("ski:state");
+  }
+
+  // a share link: the plan, and which trip it is (links from before trips carry no _trip, so they're always new)
+  let linkIn = null;
+  try { if (location.hash.startsWith("#plan=")) linkIn = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(6))))); } catch { /* bad link: ignore */ }
+  let currentId = null;
+  let linkNote = null; // what to say about the link once the page is up
+  let blankAt = 0; // set when nothing was left to open, so a fresh trip was made
+
   function loadState() {
-    try {
-      if (location.hash.startsWith("#plan=")) {
-        return migrate(JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(6))))));
+    if (linkIn && typeof linkIn === "object") {
+      const { _trip: meta = {}, ...plan } = linkIn;
+      const mine = meta.id && tripList().find(x => x.id === meta.id);
+      if (!mine) {
+        const id = meta.id || tripId();
+        const entry = storeTrip(id, migrate(plan), { name: meta.name || "", updated: meta.updated || Date.now() });
+        openTrip(id);
+        linkNote = { kind: "added", entry };
+      } else {
+        openTrip(mine.id);
+        const age = (meta.updated || 0) - mine.updated;
+        linkNote = { kind: age > 0 ? "newer" : age < 0 ? "older" : "same", mine, plan, meta };
       }
-    } catch { /* bad link: fall through */ }
-    try {
-      const saved = JSON.parse(localStorage.getItem("ski:state"));
-      if (saved) return migrate(saved);
-    } catch { /* ignore */ }
-    return defaults();
+    }
+    const list = tripList();
+    let id = sessionStorage.getItem(CURRENT) || localStorage.getItem(CURRENT);
+    if (!list.some(x => x.id === id)) id = [...list].sort((a, b) => b.updated - a.updated)[0]?.id || tripId();
+    let plan = readJson(localStorage, tripKey(id));
+    if (!plan || typeof plan !== "object") { plan = defaults(); blankAt = storeTrip(id, plan).updated; }
+    openTrip(id);
+    currentId = id;
+    return migrate(plan);
   }
   const state = loadState();
-  const save = () => localStorage.setItem("ski:state", JSON.stringify(state));
+  // currentId is cleared while a deleted trip's page reloads, so nothing late writes it back
+  const save = () => { if (currentId) storeTrip(currentId, state, { updated: Date.now() }); };
 
   const data = { drive: null, legs: null, forecast: null, history: null, tolls: SKI.cachedTolls };
   let selectedId = null, rows = [], cardTab = "overview";
@@ -451,7 +502,9 @@ var SKI = window.SKI = window.SKI || {};
     $("#guide").innerHTML = SKI.GUIDE.map(g => `<h3>${esc(g.title)}</h3><p>${esc(g.body)}</p>`).join("");
 
     $("#shareBtn").addEventListener("click", async () => {
-      const link = location.href.split("#")[0] + "#plan=" + btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+      const meta = tripList().find(x => x.id === currentId) || {};
+      const payload = { ...state, _trip: { id: currentId, name: meta.name || "", updated: meta.updated || Date.now() } };
+      const link = location.href.split("#")[0] + "#plan=" + btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
       try { await navigator.clipboard.writeText(link); $("#shareBtn").textContent = t("linkCopied"); }
       catch { prompt(t("copyPrompt"), link); }
       setTimeout(() => ($("#shareBtn").textContent = t("share")), 2000);
@@ -1305,6 +1358,7 @@ var SKI = window.SKI = window.SKI || {};
     const end = SKI.addDays(state.start, state.days - 1);
     const range = state.days > 1 ? t("range", { a: dayLabel(state.start), b: dayLabel(end) }) : dayLabel(state.start);
     $("#tripLine").textContent = t("tripLine", { days: state.days, range, n, c });
+    if (currentId) renderTripButton(); // an unnamed trip is called by its dates
     // planning a later season: say so where it's always in view
     const later = rows.meta?.laterSeason, pill = $("#seasonPill");
     pill.hidden = !later;
@@ -1337,6 +1391,141 @@ var SKI = window.SKI = window.SKI || {};
     ensureTolls();
     const sel = SKI.RESORTS.find(r => r.id === selectedId);
     $("#navCardLabel").textContent = sel ? sel.name : t("navCard");
+  }
+
+  // ---------- trips menu, link prompts and undo ----------
+  let toastTimer = null;
+  /** A short message at the bottom of the screen, with optional buttons; it goes away by itself. */
+  function toast(text, actions = [], ms = 8000) {
+    const el = $("#toast");
+    el.innerHTML = `<span>${esc(text)}</span>${actions.map((a, i) => `<button type="button" class="toast-btn" data-i="${i}">${esc(a.label)}</button>`).join("")}
+      <button type="button" class="toast-close" aria-label="${esc(t("close"))}">×</button>`;
+    el.hidden = false;
+    const done = () => { clearTimeout(toastTimer); el.hidden = true; actions.forEach(a => a.onClose?.()); };
+    el.querySelectorAll(".toast-btn").forEach(b => b.addEventListener("click", () => { const a = actions[b.dataset.i]; done(); a.run(); }));
+    el.querySelector(".toast-close").addEventListener("click", done);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(done, ms);
+  }
+  // every change is saved as it happens, so switching just opens the other trip
+  const switchTo = id => { openTrip(id); currentId = null; location.reload(); };
+  const stamp = ms => new Date(ms).toLocaleString(SKI.LOCALE, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const currentMeta = () => tripList().find(x => x.id === currentId) || { id: currentId, start: state.start, days: state.days, name: "" };
+
+  function renderTripButton() {
+    const label = tripLabel(currentMeta());
+    $("#tripBtnName").textContent = label;
+    document.title = `${label} · ${t("appTitle")}`;
+  }
+  function renderTripMenu() {
+    const meta = currentMeta(), name = $("#tripName");
+    if (document.activeElement !== name) name.value = meta.name || "";
+    name.placeholder = tripLabel({ ...meta, name: "" });
+    const list = tripList().sort((a, b) => b.updated - a.updated);
+    $("#tripList").innerHTML = list.map(m => {
+      const here = m.id === currentId, label = tripLabel(m);
+      return `<li class="trip-item${here ? " here" : ""}">
+        <button type="button" class="trip-open" data-open="${esc(m.id)}"${here ? ' aria-current="true"' : ""}>
+          <b>${esc(label)}</b><span>${esc(t("tripMeta", { days: m.days || 1, n: m.n || 0 }))}${here ? ` · ${esc(t("openNow"))}` : ""}</span></button>
+        <button type="button" class="btn-remove" data-del="${esc(m.id)}" aria-label="${esc(t("delTripAria", { name: label }))}">${t("del")}</button></li>`;
+    }).join("");
+  }
+  function deleteTrip(id) {
+    const list = tripList(), meta = list.find(x => x.id === id);
+    if (!meta) return;
+    const wasOpen = id === currentId;
+    sessionStorage.setItem(UNDO, JSON.stringify({ meta, plan: localStorage.getItem(tripKey(id)), wasOpen, at: Date.now() }));
+    localStorage.removeItem(tripKey(id));
+    writeTrips(list.filter(x => x.id !== id));
+    if (wasOpen) {
+      // open the most recently changed trip instead (a fresh one if this was the last)
+      sessionStorage.removeItem(CURRENT); localStorage.removeItem(CURRENT);
+      currentId = null; location.reload();
+      return;
+    }
+    renderTripMenu();
+    offerUndo();
+  }
+  /** After a delete (before or after the reload it may need): say so, with a way back. */
+  function offerUndo() {
+    const u = readJson(sessionStorage, UNDO);
+    if (!u || Date.now() - u.at > 15000) { sessionStorage.removeItem(UNDO); return; }
+    toast(t("tripDeleted", { name: tripLabel(u.meta) }), [{
+      label: t("undo"),
+      run: () => {
+        localStorage.setItem(tripKey(u.meta.id), u.plan);
+        writeTrips([...tripList().filter(x => x.id !== u.meta.id), u.meta]);
+        if (!u.wasOpen) return renderTripMenu();
+        // the blank trip made to stand in for the deleted one goes again, unless it was used meanwhile
+        if (blankAt && currentMeta().updated === blankAt) {
+          localStorage.removeItem(tripKey(currentId));
+          writeTrips(tripList().filter(x => x.id !== currentId));
+        }
+        switchTo(u.meta.id);
+      },
+      onClose: () => sessionStorage.removeItem(UNDO),
+    }]);
+  }
+  /** Save a link's plan as a trip of its own, next to the copy you already had, and open it. */
+  function keepLinkAsCopy(n) {
+    const id = tripId();
+    storeTrip(id, migrate(n.plan), { name: t("fromLink", { name: tripLabel(n.mine) }), updated: n.meta.updated || Date.now() });
+    switchTo(id);
+  }
+  function tellAboutLink(n) {
+    if (n.kind === "added") return toast(t("tripAdded", { name: tripLabel(n.entry) }));
+    const name = tripLabel(n.mine);
+    if (n.kind === "same") return toast(t("tripSame", { name }));
+    if (n.kind === "older") return toast(t("tripOlder", { name }), [{ label: t("openLinkCopy"), run: () => keepLinkAsCopy(n) }], 12000);
+    // the link is newer than the copy here: ask
+    const dlg = $("#tripDialog");
+    dlg.innerHTML = `<h2>${esc(t("newerTitle", { name }))}</h2>
+      <p>${esc(t("newerBody", { link: stamp(n.meta.updated), mine: stamp(n.mine.updated) }))}</p>
+      <div class="form-actions"><button type="button" class="btn" data-act="update">${t("updateMine")}</button>
+        <button type="button" class="btn btn-quiet" data-act="both">${t("keepBoth")}</button>
+        <button type="button" class="btn btn-quiet" data-act="mine">${t("keepMine")}</button></div>`;
+    dlg.querySelector('[data-act="update"]').addEventListener("click", () => {
+      storeTrip(n.mine.id, migrate(n.plan), { name: n.meta.name || n.mine.name, updated: n.meta.updated });
+      switchTo(n.mine.id);
+    });
+    dlg.querySelector('[data-act="both"]').addEventListener("click", () => keepLinkAsCopy(n));
+    dlg.querySelector('[data-act="mine"]').addEventListener("click", () => dlg.close());
+    dlg.showModal();
+  }
+
+  function initTrips() {
+    const btn = $("#tripBtn"), menu = $("#tripMenu");
+    const show = open => {
+      menu.hidden = !open; btn.setAttribute("aria-expanded", String(open));
+      if (open) renderTripMenu();
+    };
+    btn.addEventListener("click", () => show(menu.hidden));
+    document.addEventListener("click", e => { if (!menu.hidden && !e.target.closest("#tripPicker")) show(false); });
+    menu.addEventListener("keydown", e => { if (e.key === "Escape") { show(false); btn.focus(); } });
+    $("#tripName").addEventListener("input", e => {
+      storeTrip(currentId, state, { name: e.target.value.trim(), updated: Date.now() });
+      renderTripButton(); renderTripMenu();
+    });
+    $("#tripList").addEventListener("click", e => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.del) deleteTrip(b.dataset.del);
+      else if (b.dataset.open === currentId) show(false);
+      else if (b.dataset.open) switchTo(b.dataset.open);
+    });
+    $("#newTrip").addEventListener("click", () => { const id = tripId(); storeTrip(id, defaults()); switchTo(id); });
+    $("#dupTrip").addEventListener("click", () => {
+      const id = tripId();
+      storeTrip(id, JSON.parse(JSON.stringify(state)), { name: t("copyOf", { name: tripLabel(currentMeta()) }), updated: Date.now() });
+      switchTo(id);
+    });
+    // another tab renamed, added or deleted a trip
+    addEventListener("storage", e => { if (e.key === TRIPS) { renderTripButton(); if (!menu.hidden) renderTripMenu(); } });
+    // a share link pasted into this tab only changes the hash: load it properly
+    addEventListener("hashchange", () => { if (location.hash.startsWith("#plan=")) location.reload(); });
+    renderTripButton();
+    if (linkNote) tellAboutLink(linkNote);
+    else offerUndo();
   }
 
   // ---------- keep your place across the reload a language change needs ----------
@@ -1380,5 +1569,6 @@ var SKI = window.SKI = window.SKI || {};
   loadHistory();
   loadRoutes().then(fitMap);
   locateStays();
-  if (location.hash.startsWith("#plan=")) { save(); history.replaceState(null, "", location.pathname); }
+  if (location.hash.startsWith("#plan=")) history.replaceState(history.state, "", location.pathname);
+  initTrips();
 })();
