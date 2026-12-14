@@ -766,3 +766,55 @@ SKI.TOLLS = {
   // ASF trips in 2026 come to 0.08–0.12 €/km and AREA's to about 0.13; Spanish state toll roads 0.08–0.14 €/km
   average: { ES: 0.10, FR: 0.11, AD: 0, PT: 0.08 },
 };
+
+// Official piste maps, as each resort (or its tourist office) publishes them, checked in December 2026.
+// kind: "image" opens in the app's zoomable viewer; "pdf" in an iframe (embed: false when the server forbids
+// framing, so it opens in a new tab); "frame" is the resort's own interactive map, framed. Resorts not listed
+// publish no file we can show: their card links Skiresort.info's page of the map instead.
+// Several images are large (Sierra Nevada 24 MB, Cerler and Javalambre 14 MB): mb is shown while they load.
+SKI.PISTE_MAPS = {
+  baqueira: [{ kind: "image", mb: 10, url: "https://baqueira-static.s3.eu-south-2.amazonaws.com/pro/Mapa%20Baqueira%20Beret%2026_27_page-0001.jpg", season: "2026/27" }],
+  formigal: [{ kind: "image", mb: 10, url: "https://aramon.com/estaticos/userfiles/image/formigal-panticosa-mapa-pistas-big.jpg" }],
+  panticosa: [{ kind: "image", mb: 10, url: "https://aramon.com/estaticos/userfiles/image/formigal-panticosa-mapa-pistas-big.jpg" }],
+  cerler: [{ kind: "image", mb: 14, url: "https://aramon.com/estaticos/userfiles/image/cerler-mapa-pistas-big.jpg" }],
+  javalambre: [{ kind: "image", mb: 14, url: "https://aramon.com/estaticos/userfiles/image/javalambre-mapa-pistas-big.jpg" }],
+  "astun-candanchu": [
+    { name: "Astún", kind: "image", url: "https://astun.com/wp-content/uploads/2026/11/plano-pistas-astun.jpg", season: "2026/27" },
+    { name: "Candanchú", kind: "image", url: "https://candanchu.com/assets/img/plano-oficial-2600.jpg", season: "2026/27" },
+  ],
+  portaine: [{ kind: "pdf", mb: 15, url: "https://pirineu365.cat/wp-content/uploads/2026/12/planol_hivern_port-aine2027_AAFF.pdf", season: "2026/27" }],
+  espot: [{ kind: "pdf", mb: 12, url: "https://pirineu365.cat/wp-content/uploads/2026/12/planol_hivern_Espot_2027_AAFF.pdf", season: "2026/27" }],
+  molina: [{ kind: "pdf", mb: 14, url: "https://pirineu365.cat/wp-content/uploads/2026/12/planol_hivern_molina_digital_2027.pdf", season: "2026/27" }],
+  portdelcomte: [{ kind: "image", mb: 5, url: "https://portdelcomte.net/wp-content/uploads/2026/11/Planol-pistes-2026-2048x1445.png", season: "2026/27" }],
+  nuria: [{ kind: "pdf", mb: 1, url: "https://pirineu365.cat/wp-content/uploads/2026/12/planol_hivern_nuria_2025_digital1-1.pdf" }],
+  vallter: [{ kind: "pdf", mb: 3, url: "https://pirineu365.cat/wp-content/uploads/2026/11/Mapa-Vallter-2026-27-1.pdf", season: "2026/27" }],
+  grandvalira: [{ kind: "frame", url: "https://grandvalira-2dmap.grandvaliraresorts.com/grandvalira" }],
+  palarinsal: [{ kind: "frame", url: "https://palarinsal-2dmap.grandvaliraresorts.com/pal" }],
+  arcalis: [{ kind: "frame", url: "https://ordinoarcalis-2dmap.grandvaliraresorts.com/ordino" }],
+  grandtourmalet: [{ kind: "image", url: "https://storage.googleapis.com/npy-website-media-prod/grand_tourmalet_plan_pistes_2025_2026.webp", season: "2025/26" }],
+  saintlary: [{ kind: "image", url: "https://www.saintlary.com/app/uploads/saintlary-tourisme/2026/01/thumbs/59082/plan-des-pistes-2025-de-saint-lary-1920x1357.webp", season: "2025/26" }],
+  peyragudes: [{ kind: "image", url: "https://storage.googleapis.com/npy-website-media-prod/peyragudes_plan_pistes_2025_2026.webp", season: "2025/26" }],
+  cauterets: [{ kind: "pdf", embed: false, mb: 4, url: "https://www.cauterets.com/app/uploads/2025/10/plan-des-pistes-2027-vdef-bd.pdf", season: "2026/27" }],
+  gourette: [{ kind: "image", url: "https://www.gourette.com/wp-content/uploads/2026/11/Plan-Pistes-GRT-2026-27.jpg", season: "2026/27" }],
+  fontromeu: [{ kind: "pdf", mb: 7, url: "https://pyrenees.media.tourinsoft.eu/upload/Font-Romeu-Pyrenees-2000-plan-pistes.pdf" }],
+  sierranevada: [{ kind: "image", mb: 24, url: "https://umb.sierranevada.es/media/kfuh5isp/plano-de-pistas-25112026.jpg", season: "2026/27" }],
+  valdezcaray: [{ kind: "image", url: "https://www.valdezcaray.es/wp-content/uploads/2026/11/plano-pistas_2026-27-04.jpg", season: "2026/27" }],
+  altocampoo: [{ kind: "image", url: "https://altocampoo.com/wp-content/uploads/2026/12/Plano-de-pistas-AC-2026-27-Imagen.jpg", season: "2026/27" }],
+  manzaneda: [{ kind: "image", mb: 4, url: "https://cdn.prod.website-files.com/602ce8707b281f4c8e120a58/6abbc670ba2eadc78ba02450_ad80806492e4a2f2bede1567febe5e0d_Plano_de_Pistas_2027.jpg", season: "2026/27" }],
+  valdesqui: [{ kind: "pdf", mb: 3, url: "https://media.valdesqui.es/plano-valdesqui-2020-21.pdf", season: "2020/21" }],
+  covatilla: [{ kind: "image", url: "https://www.sierradebejar-lacovatilla.com/wp-content/uploads/2023/03/PLANO-PISTAS-LA-COVATILLA-2022_web.jpg", season: "2022/23" }],
+  "3vallees": [{ kind: "image", url: "https://www.les3vallees.com/media/download/plan-3-vallees-2027.jpg", season: "2026/27" }],
+  tignes: [{ kind: "pdf", mb: 19, url: "https://public.tignes.net/TIGNES.NET/BROCHURES/PLAN_DES_PISTES.pdf" }],
+  chamonix: [
+    { name: "Brévent-Flégère", kind: "pdf", embed: false, mb: 2, url: "https://static.apidae-tourisme.com/filestore/objets-touristiques/documents/53/43/43395893/Plan_Hiver_BVT-FLG-27.pdf", season: "2026/27" },
+    { name: "Grands Montets", kind: "pdf", embed: false, mb: 3, url: "https://static.apidae-tourisme.com/filestore/objets-touristiques/documents/30/62/43400734/Plan_Hiver_AGM-2027.pdf", season: "2026/27" },
+    { name: "Les Houches", kind: "pdf", embed: false, mb: 2, url: "https://static.apidae-tourisme.com/filestore/objets-touristiques/documents/207/159/43687887/Plan_Hiver_HCH-2027.pdf", season: "2026/27" },
+  ],
+  serrechevalier: [{ kind: "image", url: "https://www.serre-chevalier.com/sites/default/files/styles/1440_auto/public/2026-11/planpistesserre-chevalier2026-2027.jpg?itok=FYt8ErV-", season: "2026/27" }],
+  montgenevre: [{ kind: "pdf", mb: 1, url: "https://montgenevre.com/wp-content/uploads/2025/12/Skimap-2025-2026-DEF_compressed.pdf", season: "2025/26" }],
+  les2alpes: [{ kind: "image", url: "https://woody.cloudly.space/app/uploads/les-deux-alpes/2026/11/2027-Plan_Hiver_Vo_MD.jpg", season: "2026/27" }],
+  alpedhuez: [{ kind: "pdf", mb: 1, url: "https://www.alpedhuez.com/wp-content/uploads/2026/11/alpedhuez-plan-des-pistes-2026-27.pdf", season: "2026/27" }],
+  sybelles: [{ kind: "frame", url: "https://lumiplay.link/application/interactive_map/les-sybelles" }],
+  avoriaz: [{ kind: "pdf", mb: 48, url: "https://www.portesdusoleil.com/app/uploads/lesportesdusoleil/2026/11/PDS_PLAN-HIVER-2026-27.pdf", season: "2026/27" }],
+  grandmassif: [{ kind: "pdf", embed: false, mb: 2, url: "https://www.grand-massif.com/content/uploads/2026/11/Grand_Massif_Plan_Pistes.pdf", season: "2026/27" }],
+};

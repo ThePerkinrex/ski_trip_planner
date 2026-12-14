@@ -118,6 +118,19 @@
   <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   <dialog class="trip-dialog" id="tripDialog"></dialog>
+  <dialog class="piste-dialog" id="pisteDialog" aria-labelledby="pisteTitle">
+    <header class="piste-head">
+      <h2 id="pisteTitle"></h2>
+      <p class="hint" id="pisteNote"></p>
+      <a class="piste-original" id="pisteOriginal" target="_blank" rel="noopener noreferrer" hidden></a>
+      <form method="dialog"><button class="btn-icon" type="submit" data-i18n-aria="close" aria-label="Close">×</button></form>
+    </header>
+    <!-- one of these shows: OpenStreetMap's pistes, an official map image (zoomable), or an official PDF / interactive map -->
+    <div class="piste-map" id="pisteMap"></div>
+    <div class="piste-map plan-image" id="planImage" hidden></div>
+    <iframe class="piste-map plan-frame" id="planFrame" title="" referrerpolicy="no-referrer" hidden></iframe>
+    <p class="plan-status" id="planStatus" role="status" hidden></p>
+  </dialog>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="js/slopes-data.js"></script>

@@ -424,6 +424,36 @@ button, input { font: inherit; color: inherit; }
 .ticket-body h2 .logo { width: 30px; height: 30px; padding: 3px; }
 .ticket-body h2 .flag { width: 27px; height: 18px; }
 .ticket-body .where { color: var(--ink-soft); margin: 0.25rem 0 0.6rem; }
+.resort-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; margin: -0.2rem 0 0.8rem; font-size: 0.9rem; }
+.resort-links a { display: inline-flex; align-items: center; gap: 0.25rem; }
+.resort-links .ico { width: 0.95rem; height: 0.95rem; }
+.btn-small { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.25rem 0.6rem; font-size: 0.88rem; }
+
+/* zoomable piste map, over everything */
+.piste-dialog {
+  width: min(1600px, calc(100vw - 2rem)); height: min(1000px, calc(100vh - 2rem)); max-width: none; max-height: none;
+  box-sizing: border-box; padding: 0; border: 0; border-top: 3px solid var(--red); border-radius: 4px;
+  background: var(--paper); color: var(--ink); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+.piste-dialog[open] { display: flex; flex-direction: column; }
+.piste-dialog::backdrop { background: rgba(10, 20, 34, 0.6); }
+.piste-head { display: flex; align-items: center; gap: 0.4rem 1rem; flex-wrap: wrap; padding: 0.6rem 0.6rem 0.6rem 1rem; }
+.piste-head h2 { font-size: 1.35rem; }
+.piste-head .hint { margin: 0; flex: 1; }
+.piste-head form { margin-left: auto; }
+.piste-head .btn-icon { font-size: 1.5rem; }
+.piste-map { flex: 1; min-height: 0; }
+.plan-image { background: #f4f6f8; }
+.plan-frame { border: 0; width: 100%; }
+.piste-original { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--blue); font-weight: 500; font-size: 0.9rem; }
+.piste-original .ico { width: 0.95rem; height: 0.95rem; }
+.piste-dialog { position: fixed; }
+.plan-status { position: absolute; z-index: 1000; left: 50%; top: 55%; transform: translate(-50%, -50%); margin: 0; pointer-events: none;
+  background: var(--night); color: var(--night-ink); padding: 0.5rem 0.9rem; border-radius: 4px; font-size: 0.95rem; }
+.resort-links .kind { font-size: 0.75rem; opacity: 0.8; }
+@media (max-width: 760px) {
+  .piste-dialog { width: 100vw; height: 100dvh; border-radius: 0; }
+}
 .specs { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; margin: 0 0 0.9rem; padding: 0; list-style: none; }
 .specs b { font-family: var(--display); font-size: 1.25rem; font-weight: 600; margin-right: 0.2rem; }
 .specs li { color: var(--ink-soft); font-size: 0.88rem; }

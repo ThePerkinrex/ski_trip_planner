@@ -28,6 +28,8 @@ var SKI = window.SKI = window.SKI || {};
     tunnel: '<path d="M3 20V11a9 9 0 0 1 18 0v9M3 20h18"/><path d="M7.5 20v-8a4.5 4.5 0 0 1 9 0v8"/>',
     booth: '<path d="M4 20V7h6v13M3 20h8M5.5 10h3"/><path d="M10 12h11" stroke-width="2.4"/><path d="M13 12v.01M16.5 12v.01M20 12v.01"/>',
     road: '<path d="M8.5 3 5 21M15.5 3 19 21M12 4v2.5M12 10.5v3M12 17.5V20"/>',
+    map: '<path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5Z"/><path d="M9 4v13.5M15 6.5V20"/>',
+    out: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
     pin: '<path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>',
     walk: '<circle cx="13" cy="4.5" r="1.8"/><path d="m9 21 2.5-6.5L14 17v4M8 12l2.5-4.5 3.5 1 2.5 3.5M11.5 14.5 10.5 9"/>',
     people: '<circle cx="7" cy="8" r="2.5"/><circle cx="17" cy="8" r="2.5"/><circle cx="12" cy="7" r="2.5"/><path d="M3 19v-1a4 4 0 0 1 4-4M21 19v-1a4 4 0 0 0-4-4M7 19v-1.5a5 5 0 0 1 10 0V19"/>',
@@ -942,6 +944,95 @@ var SKI = window.SKI = window.SKI || {};
       <p class="source">${esc(t("histSource", { m: Math.round((x.r.base + x.r.top) / 2) }))}</p>`;
   }
 
+  // ---------- piste map: OpenStreetMap's runs and lifts, drawn by OpenSnowMap, in a dialog of its own ----------
+  let pisteMap = null, pisteMarks = null, planMap = null, planLayer = null, planRun = 0;
+  /** Open the map dialog on one of its panes, with a title, a note and (for official maps) a link to the file. */
+  function mapDialog(pane, title, note, original) {
+    const dlg = $("#pisteDialog");
+    ["pisteMap", "planImage", "planFrame"].forEach(id => ($("#" + id).hidden = id !== pane));
+    $("#pisteTitle").textContent = title;
+    $("#pisteNote").textContent = note;
+    const a = $("#pisteOriginal");
+    a.hidden = !original; if (original) { a.href = original; a.innerHTML = `${esc(t("openOriginal"))}${icon("out")}`; }
+    $("#planStatus").hidden = true;
+    if (!dlg.open) dlg.showModal();
+    if (!dlg.dataset.wired) {
+      dlg.dataset.wired = "1";
+      // stop a big PDF or interactive map once the dialog is closed
+      dlg.addEventListener("close", () => { planRun++; const f = $("#planFrame"); if (f.src) f.removeAttribute("src"); });
+    }
+  }
+  const planNote = (m, r) => [m.name ? t("officialMapOfArea", { name: m.name }) : t("officialMapNote"), m.season ? t("planSeason", { season: m.season }) : "",
+    t("planFrom", { host: new URL(m.url).hostname.replace(/^www\./, "") })].filter(Boolean).join(" · ");
+  /** An official piste map: images in a zoomable viewer, PDFs and interactive maps in a frame. */
+  function openOfficialMap(r, m) {
+    const title = m.name ? `${r.name}: ${m.name}` : r.name;
+    if (m.kind !== "image") {
+      mapDialog("planFrame", title, planNote(m, r), m.url);
+      const f = $("#planFrame");
+      f.title = title;
+      // PDFs open fitted to the frame; the Andorran resorts' interactive maps take the page's language
+      f.src = m.kind === "pdf" ? m.url + "#view=Fit" : m.url.includes("2dmap.grandvaliraresorts.com") ? `${m.url}?lang=${SKI.LANG}` : m.url;
+      if (m.mb > 5) { $("#planStatus").textContent = t("planLoading", { mb: m.mb }); $("#planStatus").hidden = false; f.onload = () => ($("#planStatus").hidden = true); }
+      return;
+    }
+    mapDialog("planImage", title, planNote(m, r), m.url);
+    const run = ++planRun, status = $("#planStatus");
+    status.textContent = m.mb ? t("planLoading", { mb: m.mb }) : t("planLoadingSmall"); status.hidden = false;
+    if (planLayer) { planLayer.remove(); planLayer = null; }
+    const img = new Image();
+    img.referrerPolicy = "no-referrer"; // some resorts refuse their images to other sites' pages
+    img.alt = title;
+    img.onload = () => {
+      if (run !== planRun) return;
+      status.hidden = true;
+      if (!planMap) planMap = L.map("planImage", { crs: L.CRS.Simple, minZoom: -6, maxZoom: 3, zoomSnap: 0.25, zoomDelta: 0.5, attributionControl: false });
+      const bounds = [[0, 0], [img.naturalHeight, img.naturalWidth]];
+      planMap.setMinZoom(-6);
+      planMap.invalidateSize();
+      planLayer = L.imageOverlay(img, bounds).addTo(planMap);
+      planMap.fitBounds(bounds);
+      planMap.setMinZoom(planMap.getZoom() - 1);
+      planMap.setMaxBounds(L.latLngBounds(bounds).pad(0.25));
+    };
+    img.onerror = () => { if (run === planRun) status.textContent = t("planFailed"); };
+    img.src = m.url;
+  }
+
+  function openPisteMap(r) {
+    mapDialog("pisteMap", t("osmMapOf", { name: r.name }), t("pisteMapNote"), null);
+    if (!pisteMap) {
+      pisteMap = L.map("pisteMap", { zoomControl: true });
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors (ODbL)',
+      }).addTo(pisteMap);
+      // pistes-only tiles: OpenSnowMap allows them on other sites with this credit (no bulk download)
+      L.tileLayer("https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png", {
+        maxZoom: 18, attribution: 'Pistes &copy; <a href="https://www.opensnowmap.org">OpenSnowMap</a> (CC-BY-SA)',
+      }).addTo(pisteMap);
+      pisteMarks = L.layerGroup().addTo(pisteMap);
+    }
+    pisteMarks.clearLayers();
+    r.bases.forEach(b => L.circleMarker([b.lat, b.lon], { radius: 7, color: "#13233a", weight: 2, fillColor: "#fff", fillOpacity: 1 })
+      .bindTooltip(b.name, { permanent: r.bases.length <= 6, direction: "top", offset: [0, -6] }).addTo(pisteMarks));
+    pisteMap.invalidateSize();
+    const pts = [[r.lat, r.lon], ...r.bases.map(b => [b.lat, b.lon])];
+    pisteMap.fitBounds(L.latLngBounds(pts).pad(0.15), { maxZoom: 15 });
+  }
+
+  /** Buttons for a resort's official piste maps (a PDF that can't be framed, or any PDF on a phone, opens in a new
+   *  tab); with none, a link to Skiresort.info's page of the map. */
+  function officialMaps(r) {
+    const maps = SKI.PISTE_MAPS[r.id];
+    if (!maps) return (SKI.FACTS[r.id] || []).map((p, i, all) => `<a href="${esc(p.url)}trail-map/" target="_blank" rel="noopener">${esc(all.length > 1 ? t("pisteMapOf", { name: p.name }) : t("pisteMapImage"))}${icon("out")}</a>`).join("");
+    return maps.map((m, i) => {
+      const label = m.name ? t("officialMapOf", { name: m.name }) : t("officialMap");
+      if (m.kind === "pdf" && (m.embed === false || isPhone()))
+        return `<a class="btn btn-small" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${icon("map")}${esc(label)} <span class="kind">PDF</span>${icon("out")}</a>`;
+      return `<button type="button" class="btn btn-small" data-plan="${i}">${icon("map")}${esc(label)}</button>`;
+    }).join("");
+  }
+
   function renderTicket() {
     const x = rows.find(r => r.r.id === selectedId) || rows.find(r => !r.tooFar) || rows[0];
     const tk = $("#ticket");
@@ -1033,6 +1124,11 @@ var SKI = window.SKI = window.SKI || {};
         <header class="ticket-head">
           <h2>${logo(r)}<span>${esc(r.name)}</span>${flag(r.country)}</h2>
           <p class="where">${esc(r.area)}</p>
+          <p class="resort-links">
+            ${officialMaps(r)}
+            <button type="button" class="btn btn-quiet btn-small" data-piste-map>${icon("map")}${t("osmMap")}</button>
+            <a href="${esc(r.url)}" target="_blank" rel="noopener">${t("officialSite")}${icon("out")}</a>
+          </p>
           <ul class="specs">
             <li><b>${r.km}</b>${t("kmSlopes")}</li><li><b>${r.lifts}</b>${t("lifts")}</li>
             <li><b>${(r.elevation || [r.base, r.top]).join("–")}</b>m</li><li><b>${r.rating.toFixed(1)}</b>${t("ratingOf5")}</li>
@@ -1054,6 +1150,8 @@ var SKI = window.SKI = window.SKI || {};
         tabButtons[(i + step + tabButtons.length) % tabButtons.length].click();
       });
     });
+    tk.querySelector("[data-piste-map]").addEventListener("click", () => openPisteMap(r));
+    tk.querySelectorAll("[data-plan]").forEach(b => b.addEventListener("click", () => openOfficialMap(r, SKI.PISTE_MAPS[r.id][b.dataset.plan])));
     tk.querySelectorAll("[data-base-chip]").forEach(b => b.addEventListener("click", () => pickBase(r.id, b.dataset.baseChip)));
     tk.querySelectorAll(".cal .day").forEach(b => b.addEventListener("click", () => {
       state.start = b.dataset.date; save(); renderDates(); render();
